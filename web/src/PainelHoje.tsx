@@ -94,7 +94,7 @@ function Grafico({ v, com2024 }: { v: NonNullable<Hoje['vazao_guaiba']>; com2024
   )
 }
 
-export default function PainelHoje({ hoje, modo = 'morador' }: { hoje: Hoje | null; modo?: 'morador' | 'defesa' }) {
+export default function PainelHoje({ hoje, modo = 'morador', semCabecalho }: { hoje: Hoje | null; modo?: 'morador' | 'defesa'; semCabecalho?: boolean }) {
   const defesa = modo === 'defesa'
   if (!hoje) return null
   const e = ESTADO[hoje.vigilancia.estado]
@@ -107,6 +107,7 @@ export default function PainelHoje({ hoje, modo = 'morador' }: { hoje: Hoje | nu
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-sm">
+      {!semCabecalho && (
       <div className={`flex items-center gap-3 px-4 py-3 text-white ${e.cor}`}>
         {e.icone}
         <div>
@@ -117,10 +118,15 @@ export default function PainelHoje({ hoje, modo = 'morador' }: { hoje: Hoje | nu
         </div>
         {atualizado && <div className="ml-auto text-right text-xs opacity-90">dados atualizados<br />{atualizado}</div>}
       </div>
+      )}
       <div className="p-4">
-        <p className="font-medium">{hoje.vigilancia.texto}</p>
+        {semCabecalho ? (
+          <p className="font-semibold">Por que o dia está assim{atualizado ? <span className="font-normal text-slate-600"> · dados de {atualizado}</span> : ''}</p>
+        ) : (
+          <p className="font-medium">{hoje.vigilancia.texto}</p>
+        )}
         {hoje.vigilancia.motivos.length > 0 && (
-          <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">
+          <ul className="mt-1 list-disc pl-5 text-slate-700">
             {hoje.vigilancia.motivos.filter((m) => defesa || !m.startsWith('Rio Jacuí')).map((m) => (
               <li key={m}>{m}</li>
             ))}

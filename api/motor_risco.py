@@ -219,15 +219,20 @@ def situacao(
     total = int(m.sum())
 
     por_micro = (
-        df[m].groupby(["micro", "micro_nome"], dropna=False).size().sort_values(ascending=False).head(15)
+        df[m]
+        .groupby(["micro", "micro_nome"], dropna=False)
+        .agg(domicilios=("lat", "size"), lat=("lat", "mean"), lon=("lon", "mean"))
+        .sort_values("domicilios", ascending=False)
     )
     micro_lista = [
         {
             "codigo": "—" if pd.isna(c) else c,
             "nome": "Sem microrregião" if pd.isna(n) or not n else n,
-            "domicilios": int(v),
+            "domicilios": int(r.domicilios),
+            "lat": round(float(r.lat), 5),
+            "lon": round(float(r.lon), 5),
         }
-        for (c, n), v in por_micro.items()
+        for (c, n), r in por_micro.iterrows()
     ]
 
     eq_atingidos = []

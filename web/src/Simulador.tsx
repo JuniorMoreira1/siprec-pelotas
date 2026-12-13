@@ -29,7 +29,7 @@ const CHIPS_CANAL: [number, string][] = [
   [3.13, '3,13 m (2024)'],
 ]
 
-const iguais = (a: Cenario, b: Cenario) => a.nivel_m === b.nivel_m && a.chuva_mm === b.chuva_mm && a.dique_falha === b.dique_falha
+export const iguais = (a: Cenario, b: Cenario) => a.nivel_m === b.nivel_m && a.chuva_mm === b.chuva_mm && a.dique_falha === b.dique_falha
 
 function Campo({
   icone,

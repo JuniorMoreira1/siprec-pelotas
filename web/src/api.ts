@@ -90,7 +90,7 @@ export interface Situacao {
   pessoas_estimadas: number
   pessoas_em_abrigo_publico: number
   domicilios_que_dependem_do_dique: number
-  por_microrregiao: { codigo: string; nome: string; domicilios: number }[]
+  por_microrregiao: { codigo: string; nome: string; domicilios: number; lat: number; lon: number }[]
   equipamentos_atingidos: (Equipamento & { lamina_estimada_m: number; causa: 'canal' | 'arroio' })[]
   abrigos: AbrigoDemanda[]
   abrigos_superlotados: number

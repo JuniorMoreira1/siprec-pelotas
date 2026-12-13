@@ -5,17 +5,26 @@ import {
   Building2,
   CheckCircle2,
   Circle,
+  CloudRain,
   Cross,
   Download,
+  History,
   Loader2,
   MapPin,
+  Navigation,
+  Phone,
+  Radio,
   Search,
+  Send,
   ShieldCheck,
+  SlidersHorizontal,
+  Square,
+  Volume2,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Cenario, Diagnostico, Hoje, ResultadoBusca } from './api'
-import Simulador from './Simulador'
 import { api, dec, metros, num } from './api'
+import Simulador, { EXEMPLO_2024, iguais } from './Simulador'
 
 export const CHAVE_PASSAPORTE = 'escudo:passaporte'
 
@@ -42,7 +51,7 @@ const VEREDITO = {
     titulo: 'Risco baixo',
     cor: 'from-emerald-600 to-emerald-700',
     icone: <ShieldCheck size={34} />,
-    frase: () => 'Neste cenário a água não deve chegar à sua casa. Mesmo assim, acompanhe os avisos.',
+    frase: () => 'A água não deve chegar à sua casa. Mesmo assim, deixe seu plano pronto e acompanhe os avisos.',
   },
   SEM_DADO: {
     titulo: 'Sem dado do terreno',
@@ -51,6 +60,9 @@ const VEREDITO = {
     frase: () => 'Não temos a altura do terreno deste endereço. Siga os avisos da Defesa Civil.',
   },
 }
+
+const rotaAPe = (de: { lat: number; lon: number }, para: { lat: number; lon: number }) =>
+  `https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=${de.lat}%2C${de.lon}%3B${para.lat}%2C${para.lon}`
 
 function Busca({ onEscolher, grande }: { onEscolher: (r: ResultadoBusca) => void; grande?: boolean }) {
   const [q, setQ] = useState('')
@@ -88,7 +100,7 @@ function Busca({ onEscolher, grande }: { onEscolher: (r: ResultadoBusca) => void
           placeholder="Nome da rua e número"
           className={`w-full bg-transparent outline-none ${grande ? 'text-xl' : ''}`}
           aria-label="Buscar endereço"
-          autoFocus={grande}
+          autoFocus={grande && window.innerWidth >= 768}
         />
       </div>
       {res.length > 0 && (
@@ -99,7 +111,7 @@ function Busca({ onEscolher, grande }: { onEscolher: (r: ResultadoBusca) => void
                 <MapPin size={18} className="shrink-0 text-slate-400" />
                 <div>
                   <div className="font-semibold">{r.endereco}</div>
-                  <div className="text-sm text-slate-500">{r.localidade} · Pelotas</div>
+                  <div className="text-sm text-slate-600">{r.localidade} · Pelotas</div>
                 </div>
               </button>
             </li>
@@ -115,30 +127,33 @@ export function CartaoIA({
   pensando,
   fonte,
   titulo,
+  tecnico,
   children,
 }: {
   texto?: string
   pensando: boolean
   fonte?: string
   titulo: string
+  /** Mostra o nome do modelo (Defesa Civil). Para o morador, fala só "inteligência artificial". */
+  tecnico?: boolean
   children?: React.ReactNode
 }) {
   const ehIA = fonte?.startsWith('ia')
   return (
     <div className="rounded-2xl border-2 border-violet-300 bg-gradient-to-br from-violet-50 to-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-bold text-violet-900">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-600 text-white">
+        <div className="flex items-center gap-2 text-lg font-bold text-violet-900">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-600 text-white">
             <Bot size={18} />
           </div>
           {titulo}
         </div>
-        <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">IA · gpt-oss</span>
+        <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">{tecnico ? 'IA · gpt-oss' : 'IA'}</span>
       </div>
       {pensando && !ehIA ? (
         <div className="mt-3 space-y-2">
           <div className="flex items-center gap-2 text-sm text-violet-800">
-            <Loader2 size={16} className="animate-spin" /> A IA está escrevendo… (leva alguns segundos)
+            <Loader2 size={16} className="animate-spin" /> A inteligência artificial está escrevendo…
           </div>
           <div className="h-3 w-full animate-pulse rounded bg-violet-100" />
           <div className="h-3 w-5/6 animate-pulse rounded bg-violet-100" />
@@ -146,14 +161,16 @@ export function CartaoIA({
         </div>
       ) : (
         <>
-          {texto && <p className="mt-3 leading-relaxed text-slate-800">{texto}</p>}
+          {texto && <p className="mt-3 text-lg leading-relaxed text-slate-800">{texto}</p>}
           {children}
         </>
       )}
-      <p className="mt-3 text-xs text-slate-500">
+      <p className="mt-3 text-sm text-slate-600">
         {ehIA || pensando
-          ? 'Escrito por IA (modelo aberto gpt-oss-120b) a partir dos dados oficiais. Os números e o nível de risco vêm de regras técnicas, não da IA.'
-          : 'IA indisponível no momento: texto padrão gerado pelas regras técnicas.'}
+          ? tecnico
+            ? 'Escrito por IA (modelo aberto gpt-oss-120b) a partir dos dados oficiais. Os números e o nível de risco vêm de regras técnicas, não da IA.'
+            : 'Texto escrito por inteligência artificial a partir dos dados oficiais. O nível de risco vem de regras técnicas.'
+          : 'Texto padrão gerado pelas regras técnicas.'}
       </p>
     </div>
   )
@@ -163,11 +180,56 @@ function Bloco({ numero, titulo, children }: { numero: number; titulo: string; c
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center gap-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-escudo text-sm font-bold text-white">{numero}</span>
-        <h3 className="text-lg font-bold">{titulo}</h3>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-escudo font-bold text-white">{numero}</span>
+        <h3 className="text-xl font-bold">{titulo}</h3>
       </div>
       {children}
     </div>
+  )
+}
+
+/** Lê o resultado em voz alta com a voz do próprio aparelho (gratuito, sem internet). */
+function useFala() {
+  const [falando, setFalando] = useState(false)
+  const disponivel = typeof window !== 'undefined' && 'speechSynthesis' in window
+  useEffect(() => () => window.speechSynthesis?.cancel(), [])
+  const falar = (texto: string) => {
+    if (!disponivel) return
+    if (falando) {
+      window.speechSynthesis.cancel()
+      setFalando(false)
+      return
+    }
+    const u = new SpeechSynthesisUtterance(texto)
+    u.lang = 'pt-BR'
+    u.rate = 0.95
+    const voz = window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith('pt'))
+    if (voz) u.voice = voz
+    u.onend = () => setFalando(false)
+    u.onerror = () => setFalando(false)
+    window.speechSynthesis.cancel()
+    window.speechSynthesis.speak(u)
+    setFalando(true)
+  }
+  return { falando, falar, disponivel }
+}
+
+function BotaoAcao({ href, onClick, icone, children, cor = 'bg-white text-escudo ring-1 ring-slate-300 hover:bg-sky-50' }: {
+  href?: string
+  onClick?: () => void
+  icone: React.ReactNode
+  children: React.ReactNode
+  cor?: string
+}) {
+  const cls = `flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-center font-bold ${cor}`
+  return href ? (
+    <a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={cls}>
+      {icone} {children}
+    </a>
+  ) : (
+    <button onClick={onClick} className={cls}>
+      {icone} {children}
+    </button>
   )
 }
 
@@ -177,22 +239,27 @@ export default function Morador({
   iaPensando,
   erro,
   cenario,
+  ehHoje,
+  hoje,
   onCenario,
+  onUsarHoje,
   onEscolher,
   onLimpar,
-  hoje,
 }: {
-  hoje: Hoje | null
   diag: Diagnostico | null
   carregando: boolean
   iaPensando: boolean
   erro: string | null
   cenario: Cenario
+  ehHoje: boolean
+  hoje: Hoje | null
   onCenario: (c: Cenario) => void
+  onUsarHoje: () => void
   onEscolher: (r: ResultadoBusca) => void
   onLimpar: () => void
 }) {
   const [feitos, setFeitos] = useState<Set<number>>(new Set())
+  const { falando, falar, disponivel } = useFala()
   useEffect(() => setFeitos(new Set()), [diag?.domicilio.cod_unico])
 
   const salvarPlano = () => {
@@ -203,37 +270,31 @@ export default function Morador({
 
   if (!diag && !carregando) {
     return (
-      <div className="flex h-full flex-col gap-6 overflow-y-auto p-6 [&>*]:shrink-0">
+      <div className="flex flex-col gap-5 p-5 md:h-full md:overflow-y-auto md:p-6 [&>*]:shrink-0">
         <div>
-          <div className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Passo 1 de 3</div>
-          <h2 className="mt-1 text-3xl font-extrabold text-slate-900">Onde você mora?</h2>
-          <p className="mt-2 text-slate-600">Digite o endereço ou toque na sua casa no mapa. Em seguida mostramos o risco, o que fazer e para onde ir.</p>
+          <h2 className="text-3xl font-extrabold text-slate-900">Onde você mora?</h2>
+          <p className="mt-2 text-lg text-slate-700">Digite o nome da sua rua e o número. Mostramos se a sua casa corre risco, o que fazer e para onde ir.</p>
         </div>
         <Busca onEscolher={onEscolher} grande />
         {erro && <div className="rounded-xl bg-red-50 p-3 text-red-800">{erro}</div>}
+        <p className="text-slate-700">
+          Ou toque na sua casa no mapa <span className="md:hidden">aqui embaixo</span>.
+        </p>
         <div>
-          <div className="mb-2 text-sm font-semibold text-slate-500">Experimente um exemplo:</div>
+          <div className="mb-2 font-semibold text-slate-700">Ou veja um exemplo:</div>
           <div className="flex flex-col gap-2">
             {EXEMPLOS.map((e) => (
               <button
                 key={e.cod_unico}
                 onClick={() => onEscolher(e)}
-                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left hover:border-escudo hover:bg-sky-50"
+                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-3 text-left hover:border-escudo hover:bg-sky-50"
               >
-                <MapPin size={16} className="text-slate-400" />
+                <MapPin size={18} className="shrink-0 text-slate-400" />
                 <span className="font-medium">{e.endereco}</span>
-                <span className="text-sm text-slate-500">· {e.localidade}</span>
+                <span className="text-slate-600">· {e.localidade}</span>
               </button>
             ))}
           </div>
-        </div>
-        <div className="grid grid-cols-3 gap-2 text-center text-sm">
-          {['Seu endereço', 'Seu risco, explicado pela IA', 'Seu plano offline'].map((t, i) => (
-            <div key={t} className={`rounded-xl p-3 ${i === 0 ? 'bg-escudo text-white' : 'bg-slate-100 text-slate-600'}`}>
-              <div className="text-lg font-extrabold">{i + 1}</div>
-              {t}
-            </div>
-          ))}
         </div>
       </div>
     )
@@ -241,7 +302,7 @@ export default function Morador({
 
   if (!diag) {
     return (
-      <div className="flex h-full items-center justify-center gap-3 text-lg text-slate-600">
+      <div className="flex items-center justify-center gap-3 p-10 text-lg text-slate-700 md:h-full">
         <Loader2 className="animate-spin" /> Analisando o endereço…
       </div>
     )
@@ -250,66 +311,132 @@ export default function Morador({
   const d = diag.domicilio
   const v = VEREDITO[diag.nivel_alerta]
   const total = diag.orientacao.checklist.length
+  const eh2024 = iguais(cenario, EXEMPLO_2024)
+  const semLeitura = ehHoje && !hoje?.nivel_canal
+
+  const contexto = ehHoje
+    ? `Com a previsão do tempo de hoje: ${cenario.chuva_mm} mm de chuva nos próximos dias${hoje?.nivel_canal ? ` e Canal São Gonçalo a ${dec(hoje.nivel_canal.nivel_m)} m` : ''}.`
+    : eh2024
+      ? 'Simulação: se acontecer uma cheia como a de maio de 2024.'
+      : `Simulação: ${diag.cenario.descricao}.`
+
+  const textoFala = [
+    `Sua casa está em ${v.titulo}.`,
+    v.frase(diag),
+    contexto,
+    diag.abrigo ? `Para onde ir: ${diag.abrigo.nome}, ${diag.abrigo.endereco}, a ${metros(d.abrigo_dist_m)} daqui.` : '',
+    diag.ubs ? `Atendimento de saúde: ${diag.ubs.nome}.` : '',
+    'O que fazer antes de faltar luz:',
+    ...diag.orientacao.checklist,
+    'Em emergência, ligue 199 para a Defesa Civil.',
+  ].join(' ')
+
+  const linkPlano = `${window.location.origin}/?passaporte=1&cod=${d.cod_unico}&nivel=${cenario.nivel_m}&chuva=${cenario.chuva_mm}${cenario.dique_falha ? '&dique=falha' : ''}`
+  const textoWhats = [
+    `*Plano de cheia — ${d.endereco} (${d.localidade})*`,
+    `Situação: ${v.titulo.toUpperCase()}. ${v.frase(diag)}`,
+    diag.abrigo ? `Para onde ir: ${diag.abrigo.nome} — ${diag.abrigo.endereco}` : '',
+    diag.ubs ? `Saúde: ${diag.ubs.nome} — ${diag.ubs.endereco}` : '',
+    'Emergência: Defesa Civil 199 · Bombeiros 193 · SAMU 192',
+    `Plano completo: ${linkPlano}`,
+  ]
+    .filter(Boolean)
+    .join('\n')
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-4 md:p-5 [&>*]:shrink-0">
-      <button onClick={onLimpar} className="flex items-center gap-1 self-start text-sm font-semibold text-escudo hover:underline">
-        <ArrowLeft size={16} /> Consultar outro endereço
+    <div className="flex flex-col gap-4 p-4 md:h-full md:overflow-y-auto md:p-5 [&>*]:shrink-0">
+      <button onClick={onLimpar} className="flex items-center gap-1 self-start font-semibold text-escudo hover:underline">
+        <ArrowLeft size={18} /> Consultar outro endereço
       </button>
 
       <div>
-        <div className="flex items-center gap-2 text-xl font-bold">
-          <MapPin size={20} className="text-slate-400" /> {d.endereco}
+        <div className="flex items-start gap-2 text-xl font-bold leading-tight">
+          <MapPin size={22} className="mt-0.5 shrink-0 text-slate-500" /> {d.endereco}
         </div>
-        <div className="ml-7 text-slate-500">{d.localidade} · Pelotas</div>
+        <div className="ml-8 text-slate-600">{d.localidade} · Pelotas</div>
+      </div>
+
+      {/* Escolha simples: hoje (real) ou como em 2024 */}
+      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-200 p-1 font-bold" role="tablist" aria-label="Qual situação mostrar">
+        <button
+          role="tab"
+          aria-selected={ehHoje}
+          onClick={onUsarHoje}
+          disabled={!hoje}
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 ${ehHoje ? 'bg-white text-escudo shadow' : 'text-slate-600'}`}
+        >
+          <Radio size={16} /> Hoje
+        </button>
+        <button
+          role="tab"
+          aria-selected={eh2024}
+          onClick={() => onCenario(EXEMPLO_2024)}
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 ${eh2024 ? 'bg-white text-escudo shadow' : 'text-slate-600'}`}
+        >
+          <History size={16} /> Se for como em 2024
+        </button>
       </div>
 
       <div className={`rounded-2xl bg-gradient-to-br ${v.cor} p-5 text-white shadow-lg`}>
         <div className="flex items-center gap-3">
           {v.icone}
           <div>
-            <div className="text-sm font-medium opacity-90">Sua casa está em</div>
+            <div className="font-medium opacity-90">Sua casa está em</div>
             <div className="text-3xl font-extrabold uppercase tracking-wide">{v.titulo}</div>
           </div>
         </div>
-        <p className="mt-3 text-lg leading-snug">{v.frase(diag)}</p>
-        <div className="mt-3 rounded-xl bg-black/15 px-3 py-2 text-sm">Simulação: {diag.cenario.descricao}.</div>
+        <p className="mt-3 text-xl leading-snug">{v.frase(diag)}</p>
+        <div className="mt-3 rounded-xl bg-black/15 px-3 py-2">{contexto}</div>
+        {semLeitura && <div className="mt-2 text-sm opacity-90">O nível do Canal São Gonçalo ainda não foi informado hoje pela Defesa Civil.</div>}
+        {disponivel && (
+          <button
+            onClick={() => falar(textoFala)}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white/20 px-3 py-3 text-lg font-bold hover:bg-white/30"
+          >
+            {falando ? <Square size={20} /> : <Volume2 size={22} />} {falando ? 'Parar de ler' : 'Ouvir em voz alta'}
+          </button>
+        )}
       </div>
-
-      <Simulador cenario={cenario} onCenario={onCenario} hoje={hoje} />
-
-      <CartaoIA titulo="Por que este risco?" texto={diag.orientacao.diagnostico} fonte={diag.orientacao.fonte} pensando={iaPensando} />
 
       <Bloco numero={1} titulo="Para onde ir">
         {diag.abrigo && (
           <div className="flex gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
-              <Building2 size={22} />
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+              <Building2 size={24} />
             </div>
             <div>
-              <div className="text-lg font-bold leading-tight">{diag.abrigo.nome}</div>
-              <div className="text-slate-600">{diag.abrigo.endereco}</div>
-              <div className="mt-1 text-sm text-emerald-700">
-                {metros(d.abrigo_dist_m)} daqui · terreno seguro ({dec(diag.abrigo.cota_terreno ?? 0, 1)} m) · com vaga neste cenário
-              </div>
+              <div className="text-sm font-semibold text-emerald-700">Abrigo seguro</div>
+              <div className="text-xl font-bold leading-tight">{diag.abrigo.nome}</div>
+              <div className="text-lg text-slate-700">{diag.abrigo.endereco}</div>
+              <div className="mt-1 text-emerald-800">{metros(d.abrigo_dist_m)} daqui · em terreno alto</div>
             </div>
           </div>
         )}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {diag.abrigo && (
+            <BotaoAcao href={rotaAPe(d, diag.abrigo)} icone={<Navigation size={20} />} cor="bg-emerald-600 text-white hover:bg-emerald-700">
+              Como chegar
+            </BotaoAcao>
+          )}
+          <BotaoAcao href="tel:199" icone={<Phone size={20} />} cor="bg-red-600 text-white hover:bg-red-700">
+            Ligar 199
+          </BotaoAcao>
+        </div>
         {diag.ubs && (
-          <div className="mt-3 flex gap-3 border-t border-slate-100 pt-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
-              <Cross size={22} />
+          <div className="mt-4 flex gap-3 border-t border-slate-100 pt-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
+              <Cross size={24} />
             </div>
             <div>
               <div className="text-sm font-semibold text-violet-700">Atendimento de saúde</div>
-              <div className="font-bold leading-tight">{diag.ubs.nome}</div>
-              <div className="text-sm text-slate-600">
+              <div className="text-lg font-bold leading-tight">{diag.ubs.nome}</div>
+              <div className="text-slate-700">
                 {diag.ubs.endereco} · {metros(d.ubs_dist_m)}
               </div>
             </div>
           </div>
         )}
-        <p className="mt-3 text-xs text-slate-500">A lista oficial de abrigos é confirmada pela Defesa Civil no momento do alerta.</p>
+        <p className="mt-3 text-sm text-slate-600">A lista oficial de abrigos é confirmada pela Defesa Civil no momento do alerta. Emergência: 199 Defesa Civil · 193 Bombeiros · 192 SAMU.</p>
       </Bloco>
 
       <Bloco numero={2} titulo="O que fazer antes de faltar luz">
@@ -320,7 +447,7 @@ export default function Morador({
           {diag.orientacao.checklist.map((item, i) => (
             <li key={item}>
               <button
-                className="flex w-full items-start gap-3 rounded-lg p-1 text-left hover:bg-slate-50"
+                className="flex w-full items-start gap-3 rounded-lg p-1.5 text-left text-lg hover:bg-slate-50"
                 onClick={() =>
                   setFeitos((s) => {
                     const n = new Set(s)
@@ -330,50 +457,71 @@ export default function Morador({
                   })
                 }
               >
-                {feitos.has(i) ? <CheckCircle2 size={22} className="shrink-0 text-emerald-600" /> : <Circle size={22} className="shrink-0 text-slate-300" />}
-                <span className={feitos.has(i) ? 'text-slate-400 line-through' : ''}>{item}</span>
+                {feitos.has(i) ? <CheckCircle2 size={26} className="shrink-0 text-emerald-600" /> : <Circle size={26} className="shrink-0 text-slate-400" />}
+                <span className={feitos.has(i) ? 'text-slate-500 line-through' : ''}>{item}</span>
               </button>
             </li>
           ))}
         </ul>
-        <div className="mt-2 text-sm text-slate-500">
+        <div className="mt-2 text-slate-600">
           {feitos.size} de {total} feitos
         </div>
       </Bloco>
 
-      <Bloco numero={3} titulo="Salve seu plano">
-        <p className="mb-3 text-slate-600">Quando a luz e a internet caírem, o plano continua no seu celular. Você também pode imprimir.</p>
-        <button
-          onClick={salvarPlano}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-escudo px-4 py-4 text-lg font-bold text-white shadow-lg hover:bg-sky-900"
-        >
-          <Download size={22} /> Salvar meu plano offline
-        </button>
+      <Bloco numero={3} titulo="Guarde e compartilhe seu plano">
+        <p className="mb-3 text-lg text-slate-700">Quando a luz e a internet caírem, o plano continua no seu celular. Mande também para a sua família.</p>
+        <div className="flex flex-col gap-2">
+          <BotaoAcao onClick={salvarPlano} icone={<Download size={22} />} cor="bg-escudo text-lg text-white shadow-lg hover:bg-sky-900">
+            Salvar meu plano offline
+          </BotaoAcao>
+          <BotaoAcao
+            href={`https://wa.me/?text=${encodeURIComponent(textoWhats)}`}
+            icone={<Send size={20} />}
+            cor="bg-[#1f8f4e] text-lg text-white hover:bg-[#18763f]"
+          >
+            Mandar no WhatsApp
+          </BotaoAcao>
+        </div>
       </Bloco>
 
+      <CartaoIA titulo="Por que este risco?" texto={diag.orientacao.diagnostico} fonte={diag.orientacao.fonte} pensando={iaPensando} />
+
+      <details className="rounded-2xl border border-slate-200 bg-white p-4">
+        <summary className="flex cursor-pointer items-center gap-2 text-lg font-bold text-slate-800">
+          <SlidersHorizontal size={18} /> Simular outra chuva
+        </summary>
+        <p className="mt-2 text-slate-600">
+          <CloudRain size={16} className="mr-1 inline" />
+          Para quem quer testar: escolha quanto chove e o nível do canal.
+        </p>
+        <div className="mt-3">
+          <Simulador cenario={cenario} onCenario={onCenario} hoje={hoje} />
+        </div>
+      </details>
+
       <details className="rounded-2xl border border-slate-200 bg-white p-4 text-sm">
-        <summary className="cursor-pointer font-semibold text-slate-700">Dados técnicos deste endereço</summary>
+        <summary className="cursor-pointer text-base font-semibold text-slate-700">Dados técnicos deste endereço</summary>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-lg bg-slate-50 p-2">
-            <div className="text-slate-500">Altura do terreno</div>
+            <div className="text-slate-600">Altura do terreno</div>
             <div className="text-base font-bold">{d.cota !== null ? `${dec(d.cota)} m` : '—'}</div>
           </div>
           <div className="rounded-lg bg-slate-50 p-2">
-            <div className="text-slate-500">Protegido por dique</div>
+            <div className="text-slate-600">Protegido por dique</div>
             <div className="text-base font-bold">{d.dentro_dique === true ? 'Sim' : d.dentro_dique === false ? 'Não' : '—'}</div>
           </div>
           <div className="rounded-lg bg-slate-50 p-2">
-            <div className="text-slate-500">Alagou em 2024</div>
+            <div className="text-slate-600">Alagou em 2024</div>
             <div className="text-base font-bold">{d.alagado_2024 ? 'Sim' : 'Não'}</div>
           </div>
         </div>
         <div className="mt-3 font-semibold text-slate-700">Regras que definiram o nível</div>
-        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-slate-600">
+        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-slate-700">
           {diag.motivos.map((m) => (
             <li key={m}>{m}</li>
           ))}
         </ul>
-        <div className="mt-2 text-xs text-slate-500">
+        <div className="mt-2 text-xs text-slate-600">
           {diag.cenario.descricao}. Base: {num(165896)} domicílios do Censo 2022 e relevo de 50 cm da Prefeitura.
         </div>
       </details>

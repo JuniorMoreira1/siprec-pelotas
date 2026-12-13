@@ -15,6 +15,8 @@ import {
 import type { Diagnostico, Equipamento, Situacao } from './api'
 import { NIVEL_INFO, TIPO_EQ, dec, num } from './api'
 
+export type Foco = { lat: number; lon: number; zoom: number; t: number }
+
 export type Camada = 'cota02' | 'cota24' | 'alagadas' | 'arroios' | 'risco' | 'abrigos' | 'ubs'
 
 export const CAMADAS: { id: Camada; rotulo: string; cor: string; forma: 'area' | 'ponto' | 'linha' }[] = [
@@ -28,9 +30,9 @@ export const CAMADAS: { id: Camada; rotulo: string; cor: string; forma: 'area' |
 ]
 
 function Legenda({ visiveis, onAlternar, modo }: { visiveis: Set<Camada>; onAlternar?: (c: Camada) => void; modo: 'morador' | 'defesa' }) {
-  const [aberta, setAberta] = useState(true)
+  const [aberta, setAberta] = useState(() => window.innerWidth >= 768)
   return (
-    <div className="absolute bottom-6 left-3 z-[1000] w-72 rounded-xl bg-white/95 p-3 text-sm shadow-lg">
+    <div className="absolute bottom-6 left-3 z-[1000] w-64 max-w-[calc(100%-1.5rem)] rounded-xl sm:w-72 bg-white/95 p-3 text-sm shadow-lg">
       <button onClick={() => setAberta((v) => !v)} className="flex w-full items-center justify-between font-bold">
         Legenda do mapa <span className="text-xs text-slate-400">{aberta ? 'ocultar' : 'mostrar'}</span>
       </button>
@@ -93,6 +95,26 @@ function Enquadrar({ diag }: { diag: Diagnostico | null }) {
   return null
 }
 
+/** Quando a área do mapa muda de tamanho (layout, celular, A+), o Leaflet precisa recalcular. */
+function Redimensionar() {
+  const map = useMap()
+  useEffect(() => {
+    const el = map.getContainer()
+    const ro = new ResizeObserver(() => map.invalidateSize())
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [map])
+  return null
+}
+
+function Focar({ foco }: { foco: Foco | null }) {
+  const map = useMap()
+  useEffect(() => {
+    if (foco) map.flyTo([foco.lat, foco.lon], foco.zoom, { duration: 0.8 })
+  }, [foco, map])
+  return null
+}
+
 const corOcupacao = (o: number | null) =>
   o === null ? '#64748b' : o > 1 ? '#b91c1c' : o > 0.8 ? '#d97706' : '#059669'
 
@@ -102,9 +124,11 @@ export default function Mapa({
   diag,
   situacao,
   modo = 'morador',
+  foco = null,
   onClick,
   onAlternar,
 }: {
+  foco?: Foco | null
   visiveis: Set<Camada>
   equipamentos: Equipamento[]
   diag: Diagnostico | null
@@ -124,7 +148,7 @@ export default function Mapa({
     <div className="relative h-full w-full">
     <Legenda visiveis={visiveis} onAlternar={onAlternar} modo={modo} />
     {modo === 'morador' && !diag && (
-      <div className="pointer-events-none absolute left-1/2 top-4 z-[1000] -translate-x-1/2 rounded-full bg-escudo px-4 py-2 text-sm font-semibold text-white shadow-lg">
+      <div className="pointer-events-none absolute left-1/2 top-4 z-[1000] -translate-x-1/2 whitespace-nowrap rounded-full bg-escudo px-4 py-2 text-sm font-semibold text-white shadow-lg">
         Toque na sua casa no mapa
       </div>
     )}
@@ -135,6 +159,8 @@ export default function Mapa({
       />
       <Clique onClick={onClick} />
       <Enquadrar diag={diag} />
+      <Focar foco={foco} />
+      <Redimensionar />
 
       {cotas && visiveis.has('cota24') && (
         <GeoJSON
@@ -230,6 +256,9 @@ export default function Mapa({
           radius={Math.min(26, 5 + Math.sqrt(a.pessoas_estimadas) / 2.2)}
           pathOptions={{ color: '#fff', weight: 1.5, fillColor: corOcupacao(a.ocupacao), fillOpacity: 0.85 }}
         >
+          <Tooltip>
+            <b>{a.nome}</b>: {num(a.pessoas_estimadas)} pessoas
+          </Tooltip>
           <Popup>
             <b>{a.nome}</b>
             <br />
