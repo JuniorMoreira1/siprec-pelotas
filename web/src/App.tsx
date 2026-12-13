@@ -176,7 +176,7 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-2 bg-escudo px-3 py-2.5 text-white sm:gap-3 sm:px-4">
         <button onClick={() => irPara('inicio')} className="flex min-w-0 items-center gap-2">
-          <img src="/favicon.svg" alt="" className="h-8 w-8 shrink-0" />
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow"><img src="/marca/simbolo.png" alt="Logo SIPREC" className="h-full w-full" /></span>
           <span className="flex min-w-0 flex-col text-left leading-tight">
             <span className="text-lg font-extrabold tracking-wide">SIPREC</span>
             <span className="hidden truncate text-[11px] opacity-80 lg:block">Prevenção e resposta a eventos climáticos · Pelotas</span>

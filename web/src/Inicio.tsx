@@ -1,4 +1,4 @@
-import { Bot, Building2, ClipboardCheck, Home, MapPinned, MonitorCog, ShieldCheck, WifiOff } from 'lucide-react'
+import { Bot, Building2, ClipboardCheck, Home, MapPinned, MonitorCog, WifiOff } from 'lucide-react'
 import type { Hoje } from './api'
 import PainelHoje from './PainelHoje'
 
@@ -17,8 +17,14 @@ export default function Inicio({ irPara, hoje }: { irPara: (t: 'morador' | 'defe
     <div className="h-full overflow-y-auto">
       <section className="bg-gradient-to-br from-escudo via-sky-900 to-sky-700 px-6 pb-28 pt-12 text-white md:pt-16">
         <div className="mx-auto max-w-5xl">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm">
-            <ShieldCheck size={16} /> SIPREC · Sistema Integrado de Prevenção e Resposta a Eventos Climáticos
+          <div className="mb-5 flex items-center gap-3">
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white p-1.5 shadow-lg">
+              <img src="/marca/simbolo.png" alt="Logo SIPREC" className="h-full w-full" />
+            </span>
+            <div>
+              <div className="text-2xl font-extrabold tracking-wide">SIPREC</div>
+              <div className="text-sm text-sky-100">Sistema Integrado de Prevenção e Resposta a Eventos Climáticos</div>
+            </div>
           </div>
           <h1 className="text-4xl font-extrabold leading-tight md:text-5xl">
             Saiba antes.

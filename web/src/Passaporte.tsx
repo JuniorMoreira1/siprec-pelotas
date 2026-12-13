@@ -75,7 +75,7 @@ export default function Passaporte() {
             <div className="text-xl font-bold">{d.endereco}</div>
             <div className="text-sm opacity-90">{d.localidade} · Pelotas/RS</div>
           </div>
-          <img src="/favicon.svg" alt="" className="h-12 w-12" />
+          <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-white p-1"><img src="/marca/simbolo.png" alt="Logo SIPREC" className="h-full w-full" /></span>
         </div>
 
         <div className="grid grid-cols-[1fr_auto] gap-4 p-5">

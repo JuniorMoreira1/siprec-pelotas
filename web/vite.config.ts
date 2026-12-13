@@ -10,17 +10,20 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['marca/*.png'],
       manifest: {
         name: 'SIPREC — Sistema Integrado de Prevenção e Resposta a Eventos Climáticos',
         short_name: 'SIPREC',
         description: 'Preparação antecipada para cheias em Pelotas: diagnóstico por endereço, abrigo seguro e passaporte offline.',
         lang: 'pt-BR',
-        theme_color: '#0f3d68',
+        theme_color: '#102a43',
         background_color: '#ffffff',
         display: 'standalone',
         start_url: '/',
-        icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+        icons: [
+          { src: '/marca/icone-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+          { src: '/marca/icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+        ],
       },
       workbox: {
         skipWaiting: true,
