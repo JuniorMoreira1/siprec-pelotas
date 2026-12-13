@@ -26,7 +26,7 @@ export default function Sala({ situacao, carregando }: { situacao: Situacao | nu
   const maxMicro = Math.max(1, ...s.por_microrregiao.map((m) => m.domicilios))
 
   return (
-    <div className={`flex h-full flex-col gap-4 overflow-y-auto p-4 ${carregando ? 'opacity-60' : ''}`}>
+    <div className={`flex h-full flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0 ${carregando ? 'opacity-60' : ''}`}>
       <div>
         <h2 className="text-lg font-bold text-escudo">Sala de Situação</h2>
         <p className="text-sm text-slate-600">{s.cenario.descricao}. Os números se atualizam ao mudar o cenário.</p>

@@ -112,11 +112,11 @@ async function json<T>(r: Response): Promise<T> {
 
 export const api = {
   busca: (q: string) => fetch(`/api/busca?q=${encodeURIComponent(q)}`).then(json<ResultadoBusca[]>),
-  diagnostico: (alvo: { cod_unico?: number; lat?: number; lon?: number }, c: Cenario) =>
+  diagnostico: (alvo: { cod_unico?: number; lat?: number; lon?: number }, c: Cenario, usar_ia = true) =>
     fetch('/api/diagnostico', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...alvo, ...c }),
+      body: JSON.stringify({ ...alvo, ...c, usar_ia }),
     }).then(json<Diagnostico>),
   situacao: (c: Cenario) =>
     fetch(`/api/situacao?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}`).then(json<Situacao>),

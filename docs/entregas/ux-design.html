@@ -1,0 +1,51 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Escudo Pelotas · UX/Design dos protótipos</title>
+<style>
+@page{size:A4 landscape;margin:10mm}
+body{font-family:"Segoe UI",system-ui,sans-serif;color:#1e293b;margin:0;font-size:12.5px;line-height:1.45}
+.pg{page-break-after:always;height:188mm;display:flex;flex-direction:column}
+.pg:last-child{page-break-after:auto}
+h1{color:#0f3d68;font-size:22px;margin:0}h2{color:#0f3d68;font-size:17px;margin:0 0 4px}
+.sub{color:#64748b;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:2.2fr 1fr;gap:12px;flex:1;min-height:0}
+img{max-width:100%;max-height:100%;border:1px solid #cbd5e1;border-radius:6px;object-fit:contain}
+.img{min-height:0;display:flex;align-items:flex-start;justify-content:center}
+ul{margin:4px 0;padding-left:18px}li{margin:3px 0}
+.chip{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:middle;margin-right:4px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{border:1px solid #e2e8f0;border-radius:8px;padding:10px}
+</style></head><body>
+
+<div class="pg"><h1>Escudo Pelotas · UX/Design dos protótipos</h1>
+<div class="sub">Equipe Tortinha de Limão · HACKAPEL 2026 · protótipo funcional (React + Leaflet + OpenStreetMap), telas capturadas do sistema rodando com dados reais do kit</div>
+<div class="cards">
+<div class="card"><h2>Para quem</h2><ul><li><b>Morador de área de risco</b>: quer saber, em segundos, se a casa vai alagar, o que fazer e para onde ir, inclusive sem internet.</li><li><b>Defesa Civil</b>: precisa decidir antes da água chegar quem alertar, o que evacuar e quantas vagas de abrigo abrir.</li></ul></div>
+<div class="card"><h2>Princípios</h2><ul><li><b>Uma pergunta por tela</b>: "Minha casa está em risco?"</li><li><b>Cor = nível</b>: vermelho (crítico), âmbar (atenção), verde (baixo), sempre acompanhado de texto.</li><li><b>Transparência</b>: o nível vem de regras; "Por que este nível?" mostra os motivos.</li><li><b>Offline primeiro</b>: PWA e passaporte imprimível.</li></ul></div>
+<div class="card"><h2>Identidade</h2><p><span class="chip" style="background:#0f3d68"></span>#0F3D68 azul institucional · <span class="chip" style="background:#b91c1c"></span>crítico · <span class="chip" style="background:#f59e0b"></span>atenção · <span class="chip" style="background:#059669"></span>baixo/abrigo · <span class="chip" style="background:#7c3aed"></span>saúde (UBS)</p><p>Tipografia do sistema (sem download), números tabulares, contraste AA, alvos de toque ≥ 40 px, linguagem simples e sem jargão.</p></div>
+</div>
+<h2 style="margin-top:12px">Jornada do morador</h2>
+<p>Recebe o alerta (SMS 40199 / WhatsApp da Defesa Civil) → abre o link → digita a rua ou toca no mapa → vê nível, motivo, abrigo e UBS → marca o checklist → gera o <b>Passaporte Offline</b> → quando a rede cai, o passaporte continua no celular e no papel.</p>
+<h2>Jornada da Defesa Civil</h2>
+<p>Ajusta o nível previsto do Canal São Gonçalo (ou o atalho "Maio/2024") → liga "Falha no dique" para o pior caso → lê domicílios e pessoas atingidas, equipamentos a evacuar, microrregiões prioritárias e abrigos superlotados → decide onde alertar primeiro e quais abrigos extras abrir.</p>
+<div class="img" style="flex:1;margin-top:6px"><img src="telas/1-inicio.png"></div>
+</div>
+
+<div class="pg"><h2>Visão Morador: risco crítico (Laranjal, cenário maio/2024)</h2><div class="grid">
+<div class="img"><img src="telas/2-morador-critico.png"></div>
+<div><ul><li><b>Barra de cenário</b> compartilhada: nível do canal, falha no dique, atalhos e sinal de previsão Open-Meteo.</li><li><b>Card de nível</b> no topo: maior contraste e a lâmina de água estimada.</li><li><b>Três números-chave</b>: terreno, dique e se alagou em 2024.</li><li><b>Orientação</b> escrita pela IA (Llama) em linguagem simples; as regras técnicas ficam a um clique.</li><li><b>Abrigo e UBS</b> com distância, cota e vagas; aviso de que a lista precisa de validação oficial.</li><li><b>Mapa</b>: casa (cor do nível), rota tracejada até o abrigo (verde) e até a UBS (roxo), camadas do Decreto 7.072, áreas alagadas em 2024 e mapa de risco de 07/05.</li></ul></div></div></div>
+
+<div class="pg"><h2>Visão Morador: atenção (Fragata) e versão celular</h2><div class="grid">
+<div class="img"><img src="telas/3-morador-atencao.png"></div>
+<div class="img" style="flex-direction:column;gap:6px"><img src="telas/7-celular.png" style="max-height:150mm"><p>No celular, o mapa fica em cima e o painel embaixo. O cabeçalho se compacta e os atalhos quebram linha.</p></div></div></div>
+
+<div class="pg"><h2>Sala de Situação: maio/2024 com dique funcionando</h2><div class="grid">
+<div class="img"><img src="telas/4-sala-2024.png"></div>
+<div><ul><li><b>4 indicadores</b>: domicílios, pessoas, quem depende só do dique e pessoas sem vaga em abrigo.</li><li><b>Equipamentos a evacuar</b> ordenados pela lâmina de água.</li><li><b>Microrregiões</b> em barras, para segmentar alertas.</li><li><b>Abrigos</b>: demanda × capacidade, com cor por ocupação.</li><li><b>Mapa</b>: círculos proporcionais às pessoas por abrigo; anéis vermelhos marcam equipamentos atingidos.</li><li>As <b>premissas</b> do cálculo ficam visíveis e são ajustáveis.</li></ul></div></div></div>
+
+<div class="pg"><h2>Sala de Situação: e se o dique falhar?</h2><div class="grid">
+<div class="img"><img src="telas/5-sala-falha.png"></div>
+<div><p>O mesmo nível de 2024, com falha no dique, leva de <b>5.185</b> para <b>29.582</b> domicílios atingidos e <b>17</b> equipamentos a evacuar. Cerca de <b>14 mil pessoas</b> ficariam sem vaga, distribuídas em 18 abrigos superlotados.</p><p>Esse contraste é a mensagem central para a gestão: o dique protege cerca de 24 mil domicílios, e o sistema mostra o custo de cada cenário <b>antes</b> do evento.</p></div></div></div>
+
+<div class="pg"><h2>Passaporte Offline</h2><div class="grid">
+<div class="img"><img src="telas/6-passaporte.png"></div>
+<div><ul><li>Uma página A4, legível impressa em preto e branco.</li><li><b>Para onde ir</b> e <b>Atendimento de saúde</b> em blocos de destaque.</li><li>Mini-mapa da casa até o abrigo, para orientar sem GPS.</li><li>Checklist com caixas para marcar à caneta.</li><li>Telefones de emergência.</li><li>QR Code que abre a versão atualizada quando houver internet.</li><li>Salvo no aparelho (PWA, Service Worker): abre sem rede.</li></ul></div></div></div>
+</body></html>

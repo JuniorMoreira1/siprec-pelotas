@@ -85,11 +85,13 @@ function CartaoLocal({ icone, titulo, nome, detalhe, cor }: { icone: React.React
 export default function Morador({
   diag,
   carregando,
+  iaPensando,
   erro,
   onEscolher,
 }: {
   diag: Diagnostico | null
   carregando: boolean
+  iaPensando: boolean
   erro: string | null
   onEscolher: (r: ResultadoBusca) => void
 }) {
@@ -106,7 +108,7 @@ export default function Morador({
   const d = diag?.domicilio
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
+    <div className="flex h-full flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0">
       <div>
         <h2 className="text-lg font-bold text-escudo">Minha casa está em risco?</h2>
         <p className="text-sm text-slate-600">Descubra o risco do seu endereço, o que fazer antes de faltar luz e para onde ir.</p>
@@ -157,7 +159,12 @@ export default function Morador({
               </div>
               <div className="rounded-lg bg-sky-50 p-3 text-sm leading-relaxed">
                 <div className="mb-1 flex items-center gap-1 text-xs font-semibold text-sky-800">
-                  <Sparkles size={14} /> {diag.orientacao.fonte.startsWith('ia') ? 'Orientação gerada por IA (modelo aberto Llama)' : 'Orientação'}
+                  <Sparkles size={14} className={iaPensando ? 'animate-pulse' : ''} />{' '}
+                  {diag.orientacao.fonte.startsWith('ia')
+                    ? 'Orientação gerada por IA (modelo aberto Llama, rodando localmente)'
+                    : iaPensando
+                      ? 'Orientação padrão · a IA está personalizando o texto…'
+                      : 'Orientação'}
                 </div>
                 {diag.orientacao.diagnostico}
               </div>

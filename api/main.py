@@ -197,6 +197,7 @@ def diagnostico(p: PedidoDiagnostico):
         from ia import texto_padrao
 
         orientacao = texto_padrao(contexto)
+    orientacao = {**orientacao, "diagnostico": re.sub(r"(\d)\.(\d)", r"\1,\2", str(orientacao.get("diagnostico", "")))}
 
     return {
         "domicilio": dom,

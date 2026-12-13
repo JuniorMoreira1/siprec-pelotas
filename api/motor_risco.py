@@ -36,7 +36,7 @@ class Cenario:
 
     def descricao(self) -> str:
         d = "com falha no dique" if self.dique_falha else "com o dique funcionando"
-        return f"Canal São Gonçalo a {self.nivel_m:.2f} m, {d}"
+        return f"Canal São Gonçalo a {self.nivel_m:.2f} m, {d}".replace(".", ",")
 
 
 def _protegido(dentro_dique, cenario: Cenario):

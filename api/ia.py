@@ -10,22 +10,35 @@ A IA NÃO decide nível de alerta, abrigo nem UBS: isso vem do motor de regras.
 from __future__ import annotations
 
 import json
+import re
 import os
 
 import httpx
 
-TIMEOUT_S = 20
+TIMEOUT_S = float(os.getenv("IA_TIMEOUT_S", "90"))  # IA local em CPU leva ~20-30 s
+_cache: dict[str, dict] = {}
 
 SISTEMA = """Você é o assistente de preparação da Defesa Civil de Pelotas (RS).
 Escreva em português do Brasil, frases curtas, linguagem simples, tom calmo e direto.
 Você recebe um diagnóstico JÁ DECIDIDO por regras técnicas. Nunca mude o nível de alerta,
 o abrigo, a UBS ou os números recebidos. Não invente telefones, endereços ou ruas.
+Ao falar do nível use exatamente o texto do campo "nivel_texto".
 Responda SOMENTE com JSON no formato:
-{"diagnostico": "2 a 3 frases explicando o risco deste endereço",
- "checklist": ["4 a 6 ações concretas para fazer ANTES de faltar luz e internet"],
- "mensagem_curta": "1 frase de até 160 caracteres para SMS/WhatsApp"}
-Adapte o checklist ao histórico do local (ex.: retorno de esgoto -> vedar ralos e vasos;
-banhado atrás da casa -> proteger os fundos; dique -> acompanhar avisos oficiais)."""
+{"diagnostico": "no máximo 3 frases, dirigidas ao morador ("sua casa"), explicando por que este endereço tem esse nível, usando os motivos e números recebidos"}
+Não repita o endereço. Não use os códigos CRITICO, ATENCAO ou BAIXO."""
+
+NIVEL_TEXTO = {"CRITICO": "risco crítico", "ATENCAO": "atenção", "BAIXO": "risco baixo", "SEM_DADO": "sem dado de terreno"}
+_PROIBIDO = re.compile(r"verifi\w* o dique|v[aá] at[eé] o (dique|canal)|entre na [aá]gua", re.I)
+
+
+def _validar(dados: dict, ctx: dict) -> dict:
+    """A IA só reescreve a explicação; checklist e mensagem vêm do texto validado pelas regras."""
+    base = texto_padrao(ctx)
+    texto = str(dados["diagnostico"]).strip()
+    for cod, rot in NIVEL_TEXTO.items():
+        texto = re.sub(rf"\b(n[íi]vel( de alerta)? )?{cod}\b", rot, texto)
+    frases = re.split(r"(?<=[.!?])\s+", texto)
+    return {**base, "diagnostico": " ".join(frases[:3])}
 
 
 def _provedor() -> tuple[str, str, dict] | None:
@@ -53,6 +66,9 @@ def nome_provedor() -> str:
 
 def gerar_orientacao(contexto: dict) -> dict:
     p = _provedor()
+    chave = json.dumps(contexto, ensure_ascii=False, sort_keys=True)
+    if chave in _cache:
+        return _cache[chave]
     if p:
         url, modelo, headers = p
         try:
@@ -63,18 +79,22 @@ def gerar_orientacao(contexto: dict) -> dict:
                 json={
                     "model": modelo,
                     "temperature": 0.2,
+                    "max_tokens": 220,
                     "response_format": {"type": "json_object"},
                     "messages": [
                         {"role": "system", "content": SISTEMA},
-                        {"role": "user", "content": json.dumps(contexto, ensure_ascii=False)},
+                        {"role": "user", "content": json.dumps({**contexto, "nivel_texto": NIVEL_TEXTO.get(contexto["nivel_alerta"])}, ensure_ascii=False)},
                     ],
                 },
             )
             r.raise_for_status()
             dados = json.loads(r.json()["choices"][0]["message"]["content"])
-            if isinstance(dados.get("checklist"), list) and dados.get("diagnostico"):
-                dados["checklist"] = [str(x) for x in dados["checklist"]][:6]
+            if isinstance(dados.get("diagnostico"), str) and len(dados["diagnostico"]) > 40:
+                dados = _validar(dados, contexto)
                 dados["fonte"] = f"ia:{nome_provedor()}:{modelo}"
+                if len(_cache) > 2000:
+                    _cache.clear()
+                _cache[chave] = dados
                 return dados
         except Exception as e:  # noqa: BLE001 - qualquer falha cai no texto padrão
             print(f"[ia] falha no provedor: {e}")
@@ -110,6 +130,6 @@ def texto_padrao(ctx: dict) -> dict:
     return {
         "diagnostico": diag.strip(),
         "checklist": checklist[:6],
-        "mensagem_curta": f"Defesa Civil Pelotas: risco {nivel.lower()} no seu endereço. Abrigo seguro: {abrigo}."[:160],
+        "mensagem_curta": f"Defesa Civil Pelotas: {NIVEL_TEXTO.get(nivel, nivel.lower())} no seu endereço. Abrigo seguro: {abrigo}."[:160],
         "fonte": "texto-padrao",
     }

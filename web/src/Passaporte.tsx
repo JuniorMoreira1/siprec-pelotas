@@ -1,27 +1,53 @@
 import L from 'leaflet'
 import { Printer, Smartphone } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
+import { useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, Polyline, TileLayer } from 'react-leaflet'
 import type { Diagnostico } from './api'
-import { NIVEL_INFO, dec, metros } from './api'
+import { NIVEL_INFO, api, dec, metros } from './api'
 import { CHAVE_PASSAPORTE } from './Morador'
 
 const TELEFONES = [
-  ['Defesa Civil de Pelotas', '(53) 99700-7575'],
   ['Defesa Civil', '199'],
   ['Bombeiros', '193'],
   ['SAMU', '192'],
 ]
 
-export default function Passaporte() {
+type Salvo = Diagnostico & { gerado_em: string }
+
+function lerSalvo(): Salvo | null {
   const bruto = localStorage.getItem(CHAVE_PASSAPORTE)
-  if (!bruto) {
-    return <div className="p-8">Nenhum passaporte salvo neste aparelho. Abra o Escudo Pelotas e gere o seu.</div>
+  return bruto ? (JSON.parse(bruto) as Salvo) : null
+}
+
+export default function Passaporte() {
+  const params = new URLSearchParams(window.location.search)
+  const cod = params.get('cod')
+  const [p, setP] = useState<Salvo | null>(lerSalvo)
+  const [buscando, setBuscando] = useState(!!cod)
+
+  // Com ?cod= e internet, atualiza o passaporte; sem internet, mantém o que está salvo.
+  useEffect(() => {
+    if (!cod) return
+    const cen = { nivel_m: Number(params.get('nivel') ?? 3.13), dique_falha: params.get('dique') === 'falha' }
+    api
+      .diagnostico({ cod_unico: Number(cod) }, cen)
+      .then((d) => {
+        const novo = { ...d, gerado_em: new Date().toISOString() }
+        localStorage.setItem(CHAVE_PASSAPORTE, JSON.stringify(novo))
+        setP(novo)
+      })
+      .catch(() => {})
+      .finally(() => setBuscando(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cod])
+
+  if (!p) {
+    return <div className="p-8">{buscando ? 'Gerando passaporte…' : 'Nenhum passaporte salvo neste aparelho. Abra o Escudo Pelotas e gere o seu.'}</div>
   }
-  const p = JSON.parse(bruto) as Diagnostico & { gerado_em: string }
   const d = p.domicilio
   const info = NIVEL_INFO[p.nivel_alerta]
-  const link = `${window.location.origin}/?cod=${d.cod_unico}`
+  const link = `${window.location.origin}/?passaporte=1&cod=${d.cod_unico}&nivel=${p.cenario.nivel_m}${p.cenario.dique_falha ? '&dique=falha' : ''}`
   const pontos: L.LatLngExpression[] = [[d.lat, d.lon]]
   if (p.abrigo) pontos.push([p.abrigo.lat, p.abrigo.lon])
   const limites = L.latLngBounds(pontos).pad(0.3)
