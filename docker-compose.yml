@@ -1,13 +1,9 @@
 services:
-  escudo:
+  siprec:
     build: .
     ports: ["8000:8000"]
-    environment:
-      - OLLAMA_URL=http://ollama:11434
-      - OLLAMA_MODEL=llama3.2:3b
-    depends_on: [ollama]
-  ollama:
-    image: ollama/ollama
-    volumes: ["ollama:/root/.ollama"]
+    env_file: [.env]
+    volumes: ["estado:/app/dados/estado"]   # guarda a leitura da régua entre reinícios
+    restart: unless-stopped
 volumes:
-  ollama:
+  estado:

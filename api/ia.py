@@ -1,8 +1,8 @@
 """Camada de IA: transforma o diagnóstico (já decidido pelo motor de regras) em orientação
 clara e em um checklist adaptado ao histórico do local.
 
-Provedores compatíveis com a API OpenAI, todos com modelos abertos (Llama):
-  - Groq   (GROQ_API_KEY)            -> demo rápida
+Provedores compatíveis com a API OpenAI, todos com modelos abertos:
+  - Groq   (GROQ_API_KEY), modelo gpt-oss-120b -> padrão
   - Ollama (OLLAMA_URL, ex. http://localhost:11434) -> roda 100% local, sem nuvem
 Sem provedor disponível, usa texto padrão (o sistema nunca fica sem resposta).
 A IA NÃO decide nível de alerta, abrigo nem UBS: isso vem do motor de regras.
