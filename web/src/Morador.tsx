@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Cenario, Diagnostico, Hoje, ResultadoBusca } from './api'
-import { api, dec, metros, num } from './api'
+import { KIT_OFICIAL, api, dec, metros, num } from './api'
 import Simulador, { EXEMPLO_2024, iguais } from './Simulador'
 
 export const CHAVE_PASSAPORTE = 'escudo:passaporte'
@@ -330,7 +330,9 @@ export default function Morador({
     `Sua casa está em ${v.titulo}.`,
     v.frase(diag),
     contexto,
-    diag.abrigo ? `Para onde ir: ${diag.abrigo.nome}, ${diag.abrigo.endereco}, a ${metros(d.abrigo_dist_m)} daqui.` : '',
+    diag.abrigo
+      ? `${diag.abrigo_confirmado ? 'Abrigo confirmado pela Defesa Civil' : 'Possível abrigo, ainda não confirmado pela Defesa Civil'}: ${diag.abrigo.nome}, ${diag.abrigo.endereco}, a ${metros(d.abrigo_dist_m)} daqui.`
+      : '',
     diag.ubs ? `Atendimento de saúde: ${diag.ubs.nome}.` : '',
     'O que fazer antes de faltar luz:',
     ...checklist,
@@ -341,7 +343,10 @@ export default function Morador({
   const textoWhats = [
     `*Plano de cheia — ${d.endereco} (${d.localidade})*`,
     `Situação: ${v.titulo.toUpperCase()}. ${v.frase(diag)}`,
-    diag.abrigo ? `Para onde ir: ${diag.abrigo.nome} — ${diag.abrigo.endereco}` : '',
+    diag.abrigo
+      ? `${diag.abrigo_confirmado ? 'Abrigo confirmado pela Defesa Civil' : 'Possível abrigo (aguardando confirmação da Defesa Civil)'}: ${diag.abrigo.nome} — ${diag.abrigo.endereco}`
+      : '',
+    `Mala de emergência (Defesa Civil RS): ${KIT_OFICIAL.itens.join('; ')}.`,
     diag.ubs ? `Saúde: ${diag.ubs.nome} — ${diag.ubs.endereco}` : '',
     'Emergência: Defesa Civil 199 · Bombeiros 193 · SAMU 192',
     `Plano completo: ${linkPlano}`,
@@ -419,7 +424,15 @@ export default function Morador({
               <Building2 size={24} />
             </div>
             <div>
-              <div className="text-sm font-semibold text-emerald-700">Abrigo seguro</div>
+              {diag.abrigo_confirmado ? (
+                <div className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-sm font-bold text-emerald-800">
+                  ✓ Abrigo confirmado pela Defesa Civil
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-sm font-bold text-amber-800">
+                  Possível abrigo · aguardando confirmação
+                </div>
+              )}
               <div className="text-xl font-bold leading-tight">{diag.abrigo.nome}</div>
               <div className="text-lg text-slate-700">{diag.abrigo.endereco}</div>
               <div className="mt-1 text-emerald-800">{metros(d.abrigo_dist_m)} daqui · em terreno alto</div>
@@ -450,7 +463,12 @@ export default function Morador({
             </div>
           </div>
         )}
-        <p className="mt-3 text-sm text-slate-600">A lista oficial de abrigos é confirmada pela Defesa Civil no momento do alerta. Emergência: 199 Defesa Civil · 193 Bombeiros · 192 SAMU.</p>
+        <p className="mt-3 text-sm text-slate-600">
+          {diag.abrigo_confirmado
+            ? 'Este abrigo foi confirmado pela Defesa Civil para esta situação.'
+            : 'A Defesa Civil ainda não confirmou quais abrigos vão abrir. Este é o local seguro mais próximo e pode mudar: acompanhe os avisos.'}{' '}
+          Emergência: 199 Defesa Civil · 193 Bombeiros · 192 SAMU.
+        </p>
       </Bloco>
 
       <Bloco numero={2} titulo="O que fazer antes de faltar luz">
@@ -480,7 +498,24 @@ export default function Morador({
         <div className="mt-2 text-slate-600">
           {feitos.size} de {total} feitos
         </div>
-      </Bloco>
+              <div className="mt-4 rounded-xl border-2 border-sky-200 bg-sky-50 p-3">
+          <div className="font-bold text-slate-900">Mala de emergência: o que levar</div>
+          <ul className="mt-1 list-disc pl-5 text-lg text-slate-800">
+            {KIT_OFICIAL.itens.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+          <div className="mt-2 font-bold text-slate-900">Na hora de sair</div>
+          <ul className="mt-1 list-disc pl-5 text-lg text-slate-800">
+            {KIT_OFICIAL.ao_sair.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+          <a href={KIT_OFICIAL.link} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm text-sky-800 underline">
+            Fonte oficial: {KIT_OFICIAL.fonte}
+          </a>
+        </div>
+</Bloco>
 
       <Bloco numero={3} titulo="Guarde e compartilhe seu plano">
         <p className="mb-3 text-lg text-slate-700">Quando a luz e a internet caírem, o plano continua no seu celular. Mande também para a sua família.</p>

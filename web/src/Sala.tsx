@@ -20,7 +20,7 @@ import {
   ZoomIn,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { Boletim, Cenario, Hoje, Situacao } from './api'
+import type { AbrigoCandidato, Abrigos, Boletim, Cenario, Hoje, Situacao } from './api'
 import { TIPO_EQ, api, dec, num, situacaoCanal } from './api'
 import { CartaoIA } from './Morador'
 import PainelHoje from './PainelHoje'
@@ -312,6 +312,130 @@ function Acoes({ s, boletim, cenario }: { s: Situacao; boletim: Boletim | null; 
   )
 }
 
+/** A Defesa Civil marca quais abrigos vão abrir. Até lá, a população vê "possível abrigo". */
+function ConfirmarAbrigos({ onConfirmados, onFocar }: { onConfirmados: () => void; onFocar: (lat: number, lon: number, zoom?: number) => void }) {
+  const [dados, setDados] = useState<Abrigos | null>(null)
+  const [aberto, setAberto] = useState(false)
+  const [marcados, setMarcados] = useState<Set<string>>(new Set())
+  const [filtro, setFiltro] = useState('')
+  const [salvando, setSalvando] = useState(false)
+
+  const carregar = () =>
+    api
+      .abrigos()
+      .then((d) => {
+        setDados(d)
+        setMarcados(new Set(d.confirmados))
+      })
+      .catch(() => setDados(null))
+  useEffect(() => {
+    carregar()
+  }, [])
+
+  const salvar = (ids: string[]) => {
+    setSalvando(true)
+    api
+      .confirmarAbrigos(ids)
+      .then(() => carregar())
+      .then(() => {
+        setAberto(false)
+        onConfirmados()
+      })
+      .finally(() => setSalvando(false))
+  }
+
+  if (!dados) return null
+  const conf = dados.candidatos.filter((a) => a.confirmado)
+  const vagas = conf.reduce((t, a) => t + a.capacidade_estimada, 0)
+  const f = filtro.trim().toLowerCase()
+  const lista = dados.candidatos.filter((a) => !f || `${a.nome} ${a.bairro ?? ''} ${a.endereco}`.toLowerCase().includes(f))
+  const porBairro = lista.reduce<Record<string, AbrigoCandidato[]>>((acc, a) => {
+    ;(acc[a.bairro ?? 'Outros'] ??= []).push(a)
+    return acc
+  }, {})
+  const alternar = (id: string) =>
+    setMarcados((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+
+  return (
+    <div className={`rounded-2xl border-2 bg-white p-4 shadow-sm ${conf.length ? 'border-emerald-500' : 'border-amber-400'}`}>
+      <div className="flex items-center gap-2 text-lg font-bold text-slate-900">
+        <Building2 size={20} /> Abrigos que vão abrir
+      </div>
+      {conf.length ? (
+        <p className="mt-1 text-slate-800">
+          <b className="text-emerald-700">{conf.length} abrigo(s) confirmado(s)</b> · cerca de {num(vagas)} vagas. A população já vê o abrigo confirmado mais
+          perto de casa.
+        </p>
+      ) : (
+        <p className="mt-1 text-slate-800">
+          <b className="text-amber-700">Nenhum abrigo confirmado.</b> A população vê o local seguro mais próximo como <b>possível abrigo</b>, aguardando
+          confirmação.
+        </p>
+      )}
+      {dados.atualizado_em && conf.length > 0 && (
+        <div className="text-sm text-slate-600">Atualizado em {new Date(dados.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</div>
+      )}
+      <button onClick={() => setAberto((v) => !v)} className="mt-3 w-full rounded-xl bg-escudo px-4 py-2.5 text-lg font-bold text-white">
+        {aberto ? 'Fechar lista' : conf.length ? 'Alterar abrigos confirmados' : 'Escolher os abrigos que vão abrir'}
+      </button>
+
+      {aberto && (
+        <div className="mt-3">
+          <p className="text-sm text-slate-600">Escolas em terreno seguro, por bairro. Marque as que a Defesa Civil vai abrir; cada família é encaminhada à confirmada mais próxima com vaga.</p>
+          <input
+            value={filtro}
+            onChange={(e) => setFiltro(e.target.value)}
+            placeholder="Buscar escola ou bairro"
+            className="mt-2 w-full rounded-xl border-2 border-slate-300 px-3 py-2 outline-none focus:border-escudo"
+          />
+          <div className="mt-2 max-h-80 overflow-y-auto rounded-xl border border-slate-200">
+            {Object.entries(porBairro).map(([bairro, itens]) => (
+              <div key={bairro}>
+                <div className="sticky top-0 bg-slate-100 px-3 py-1 text-sm font-bold text-slate-700">{bairro}</div>
+                {itens.map((a) => (
+                  <label key={a.id} className="flex cursor-pointer items-start gap-3 border-b border-slate-100 px-3 py-2 hover:bg-sky-50">
+                    <input type="checkbox" checked={marcados.has(a.id)} onChange={() => alternar(a.id)} className="mt-1 h-5 w-5 accent-emerald-600" />
+                    <span className="flex-1">
+                      <span className="font-semibold text-slate-900">{a.nome}</span>
+                      <span className="block text-sm text-slate-600">
+                        {a.endereco} · ~{num(a.capacidade_estimada)} vagas
+                      </span>
+                    </span>
+                    <button type="button" onClick={(e) => { e.preventDefault(); onFocar(a.lat, a.lon, 16) }} className="text-sm font-semibold text-escudo hover:underline">
+                      ver no mapa
+                    </button>
+                  </label>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              onClick={() => salvar([...marcados])}
+              disabled={salvando}
+              className="rounded-xl bg-emerald-600 px-3 py-2.5 font-bold text-white disabled:opacity-50"
+            >
+              {salvando ? 'Salvando…' : `Confirmar ${marcados.size} abrigo(s)`}
+            </button>
+            <button
+              onClick={() => salvar([])}
+              disabled={salvando || !conf.length}
+              className="rounded-xl bg-white px-3 py-2.5 font-bold text-slate-700 ring-1 ring-slate-300 disabled:opacity-40"
+            >
+              Limpar confirmação
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function RegistrarLeitura({ hoje, onNivelRegistrado }: { hoje: Hoje | null; onNivelRegistrado: () => void }) {
   const [leitura, setLeitura] = useState('')
   const [salvando, setSalvando] = useState(false)
@@ -374,6 +498,7 @@ export default function Sala({
   onCenario,
   onUsarHoje,
   onNivelRegistrado,
+  onAbrigosConfirmados,
   onFocar,
 }: {
   situacao: Situacao | null
@@ -385,6 +510,7 @@ export default function Sala({
   onCenario: (c: Cenario) => void
   onUsarHoje: () => void
   onNivelRegistrado: () => void
+  onAbrigosConfirmados: () => void
   onFocar: (lat: number, lon: number, zoom?: number) => void
 }) {
   const [aba, setAba] = useState<Aba>(abaInicial)
@@ -456,6 +582,8 @@ export default function Sala({
           )}
 
           <RegistrarLeitura hoje={hoje} onNivelRegistrado={onNivelRegistrado} />
+
+          <ConfirmarAbrigos onConfirmados={onAbrigosConfirmados} onFocar={onFocar} />
 
           {!s || !ehHoje ? (
             <div className="flex items-center gap-2 text-slate-700">

@@ -10,8 +10,8 @@ Projeto da equipe **Tortinha de Limão** no HACKAPEL 2026, cujo tema foi "Pelota
 
 | Para quem | O que recebe |
 |---|---|
-| **Morador** | O risco da casa hoje, calculado com a previsão real (Baixo, Atenção ou Crítico), e a simulação "se for como em 2024". Também recebe: o abrigo seguro mais próximo com vaga, a UBS de referência e uma lista do que fazer antes de faltar luz. Pode ouvir o resultado em voz alta, abrir a rota, ligar para o 199, mandar o plano no WhatsApp e salvar o **passaporte offline**, que também pode ser impresso. |
-| **Defesa Civil** | Na aba **Hoje**: a situação do dia (Normal, Em observação ou Alerta), o registro da régua do Canal São Gonçalo, o impacto previsto, os canais que podem transbordar destacados no mapa e um **boletim escrito por IA**, com prioridades e SMS. Na aba **Simular cenário**: nível do canal, chuva em mm e falha do dique. Exporta relatório impresso, planilha CSV e link do cenário. |
+| **Morador** | O risco da casa hoje, calculado com a previsão real (Baixo, Atenção ou Crítico), e a simulação "se for como em 2024". Também recebe: o abrigo mais próximo com vaga, marcado como **confirmado pela Defesa Civil** ou como **possível abrigo** enquanto não houver confirmação, a UBS de referência, uma lista do que fazer antes de faltar luz e a **mala de emergência** da orientação oficial da Defesa Civil do RS. Pode ouvir o resultado em voz alta, abrir a rota, ligar para o 199, mandar o plano no WhatsApp e salvar o **passaporte offline**, que também pode ser impresso. |
+| **Defesa Civil** | Na aba **Hoje**: a situação do dia (Normal, Em observação ou Alerta), o registro da régua do Canal São Gonçalo, a **confirmação dos abrigos que vão abrir**, o impacto previsto, os canais que podem transbordar destacados no mapa e um **boletim escrito por IA**, com prioridades e SMS. Na aba **Simular cenário**: nível do canal, chuva em mm e falha do dique. Exporta relatório impresso, planilha CSV e link do cenário. |
 
 **Acessibilidade:** o botão **A+** aumenta a letra. O resultado pode ser ouvido em voz alta. O texto evita jargão técnico ("terreno muito baixo" no lugar de "cota 0 a 2 m"). A tela foi pensada primeiro para o celular.
 
@@ -52,7 +52,7 @@ web/public/data/   ──►  Web React + Leaflet + OpenStreetMap (web/), PWA of
 | **Arroios** (`pipeline/arroios.py`) | Baixa do OpenStreetMap os arroios, sangas e canais de Pelotas e calcula, para cada casa, a altura acima do curso d'água mais próximo. |
 | **Motor de risco** (`api/motor_risco.py`) | Regras auditáveis, **sem IA**. **Canal:** a casa é atingida se o terreno estiver abaixo do nível do canal, respeitando o dique (o cenário pode simular a falha dele). **Arroios:** acima de 60 mm de chuva em 3 dias, o arroio sobe cerca de 1 m a cada 100 mm e atinge as casas a até 150 m dele que estejam abaixo dessa subida. Classifica como Crítico, Atenção ou Baixo. |
 | **Previsão por canal** (`api/main.py`) | Para o Canal do Pepino, o Canal Santa Bárbara, a Sanga da Barbuda, a Sanga Funda, o Arroio Pelotas e os demais arroios, calcula com quantos mm de chuva cada um começa a transbordar. Com a previsão do dia, marca cada um como "sem risco previsto", "atenção" ou "pode transbordar". |
-| **Abrigos** | Algoritmo guloso por distância com limite de capacidade (metade das vagas escolares). Mostra a ocupação, os abrigos lotados e quantas pessoas ficam sem vaga. |
+| **Abrigos** | A Defesa Civil marca na Sala de Situação quais escolas seguras vão abrir, porque a escolha final depende de logística. Até a confirmação, cada morador vê o local seguro mais próximo como **possível abrigo**. Depois dela, vê o **abrigo confirmado** mais perto de casa com vaga. A distribuição usa um algoritmo guloso por distância com limite de capacidade (metade das vagas escolares) e mostra a ocupação, os abrigos lotados e quantas pessoas ficam sem vaga. |
 | **IA** (`api/ia.py`) | Modelo aberto **gpt-oss-120b** (licença Apache 2.0) via **Groq** (plano gratuito). Escreve a explicação do risco para o morador em linguagem simples e o boletim da Defesa Civil (resumo, 3 prioridades para 48 h e SMS). **A IA nunca decide o nível, o abrigo ou a UBS:** recebe os números prontos do motor de regras. Uma checagem automática corrige termos técnicos e frases que tratem previsão como fato ("inundadas" vira "podem ser atingidas"). Sem IA disponível, entra um texto padrão e o sistema continua funcionando. |
 | **Web** (`web/`) | Início com a situação de hoje, **Minha casa**, **Sala de Situação** e **Passaporte** com QR Code. É um PWA: instala no celular e funciona offline. |
 
@@ -105,6 +105,8 @@ O kit precisa das pastas `Dados KML`, `Dados SHP`, `Dados planilhas`, `MDT - Mod
 | Rota | Descrição |
 |---|---|
 | `GET /api/hoje` | Situação do dia: chuva, vazão do Jacuí e do Arroio Pelotas, régua do canal, previsão por canal e nível de vigilância |
+| `GET /api/abrigos` | Escolas seguras que podem servir de abrigo e quais já foram confirmadas |
+| `POST /api/abrigos/confirmados` | A Defesa Civil confirma os abrigos que vão abrir; lista vazia volta a "possível abrigo" (em produção, protegido por `DEFESA_CIVIL_TOKEN`) |
 | `POST /api/hoje/nivel` | Registra a leitura da régua do Canal São Gonçalo (em produção, protegido por `DEFESA_CIVIL_TOKEN`) |
 | `GET /api/busca?q=` | Busca de endereço no cadastro do Censo 2022 |
 | `GET /api/ponto?lat=&lon=` | Domicílio mais próximo de um ponto |
@@ -118,7 +120,7 @@ O kit precisa das pastas `Dados KML`, `Dados SHP`, `Dados planilhas`, `MDT - Mod
 ## Implantação na Prefeitura
 
 - **Hospedagem:** um container (`Dockerfile`) na COINPEL. Não há dados pessoais, só endereços públicos do CNEFE, o que simplifica a adequação à LGPD.
-- **Rotina da Defesa Civil:** registrar a leitura da régua do Canal São Gonçalo na Sala de Situação. O sistema recalcula o risco de toda a cidade.
+- **Rotina da Defesa Civil:** registrar a leitura da régua do Canal São Gonçalo e, no alerta, confirmar os abrigos que vão abrir. O sistema recalcula o risco e o abrigo de cada família.
 - **Distribuição:** o link do plano pode seguir nos canais de alerta que já existem (Cell Broadcast, SMS e WhatsApp da Defesa Civil), segmentado por bairro.
 - **Validação necessária pela Defesa Civil:** lista oficial de abrigos e capacidades, textos dos alertas e calibração dos parâmetros de chuva e arroios com as ocorrências reais.
 - **Atualização:** basta rodar o pipeline de novo quando houver novo mapa, decreto ou levantamento.
@@ -137,6 +139,7 @@ O kit precisa das pastas `Dados KML`, `Dados SHP`, `Dados planilhas`, `MDT - Mod
 
 **IBGE:** CNEFE do Censo 2022.
 **Prefeitura de Pelotas:** MDT 50 cm (2015), Observatório (áreas alagadas em 2024 e mapa de risco de 07/05/2024), Decreto 7.072/2025, UBS, escolas e hospitais.
+**Defesa Civil do RS:** folder "Inundação" (mala de emergência, orientações e alertas por SMS 40199), em defesacivil.rs.gov.br/material-para-impressao.
 **Open-Meteo:** previsão do tempo.
 **GloFAS/Copernicus:** vazão dos rios.
 **OpenStreetMap:** mapa base, arroios e canais. © colaboradores do OpenStreetMap, licença ODbL.

@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, Polyline, TileLayer } from 'react-leaflet'
 import type { Cenario, Diagnostico } from './api'
-import { NIVEL_INFO, api, dec, metros } from './api'
+import { KIT_OFICIAL, NIVEL_INFO, api, dec, metros } from './api'
 import { CHAVE_PASSAPORTE } from './Morador'
 import { cenarioDeHoje } from './Simulador'
 
@@ -95,7 +95,9 @@ export default function Passaporte() {
 
         <div className="grid grid-cols-2 gap-4 px-5">
           <div className="rounded-lg border-2 border-emerald-600 p-3">
-            <div className="text-xs font-bold uppercase text-emerald-700">Para onde ir</div>
+            <div className="text-xs font-bold uppercase text-emerald-700">
+              {p.abrigo_confirmado ? 'Abrigo confirmado pela Defesa Civil' : 'Possível abrigo (aguardando confirmação)'}
+            </div>
             <div className="font-bold">{p.abrigo?.nome ?? '—'}</div>
             <div className="text-sm">{p.abrigo?.endereco}</div>
             <div className="text-xs text-slate-600">{metros(d.abrigo_dist_m)} em linha reta</div>
@@ -128,6 +130,10 @@ export default function Passaporte() {
                 </li>
               ))}
             </ol>
+            <div className="mb-1 mt-3 text-sm font-bold">Mala de emergência</div>
+            <div className="text-sm">{KIT_OFICIAL.itens.join(' · ')}.</div>
+            <div className="mt-1 text-sm">{KIT_OFICIAL.ao_sair.join(' · ')}.</div>
+            <div className="mt-1 text-[10px] text-slate-500">Fonte: {KIT_OFICIAL.fonte}</div>
           </div>
           <div>
             <div className="mb-1 text-sm font-bold">Telefones</div>

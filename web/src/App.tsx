@@ -61,6 +61,8 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
   const [iaPensando, setIaPensando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [situacao, setSituacao] = useState<Situacao | null>(null)
+  // Muda quando a Defesa Civil confirma abrigos: recalcula a Sala e o plano do morador.
+  const [versaoAbrigos, setVersaoAbrigos] = useState(0)
   const [carregandoSala, setCarregandoSala] = useState(false)
   const [ia, setIa] = useState<{ provedor: string; modelo: string | null } | null>(null)
   const [foco, setFoco] = useState<Foco | null>(null)
@@ -135,7 +137,7 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
     return () => {
       vivo = false
     }
-  }, [alvo, cenario, pronto])
+  }, [alvo, cenario, pronto, versaoAbrigos])
 
   useEffect(() => {
     if (tela !== 'defesa' || !pronto) return
@@ -145,7 +147,7 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
       .then(setSituacao)
       .catch(() => setSituacao(null))
       .finally(() => setCarregandoSala(false))
-  }, [tela, cenario, pronto])
+  }, [tela, cenario, pronto, versaoAbrigos])
 
   const irPara = (t: Tela) => {
     setTela(t)
@@ -245,6 +247,7 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
                 onCenario={setCenario}
                 onUsarHoje={usarHoje}
                 onNivelRegistrado={carregarHoje}
+                onAbrigosConfirmados={() => setVersaoAbrigos((v) => v + 1)}
                 onFocar={focar}
               />
             )}

@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from scipy.spatial import cKDTree
 
 from ia import gerar_boletim, gerar_orientacao, nome_provedor
-from motor_risco import ARROIO_RAIO_M, CHUVA_INICIO_MM, CHUVA_MM_POR_METRO, SUBIDA_MAX_M, Cenario, alocar_abrigos, atingidos, avaliar, situacao, subida_arroio
+from motor_risco import ARROIO_RAIO_M, capacidade, CHUVA_INICIO_MM, CHUVA_MM_POR_METRO, SUBIDA_MAX_M, Cenario, alocar_abrigos, atingidos, avaliar, situacao, subida_arroio
 
 RAIZ = Path(__file__).resolve().parents[1]
 load_dotenv(RAIZ / ".env")
@@ -57,12 +57,37 @@ class Base:
         dist, idx = arv.query(self.df[["lon", "lat"]].to_numpy() * self._escala, k=10)
         self.viz_idx, self.viz_dist = idx, dist
         self._alocacoes: dict = {}
+        self._viz_conf: dict = {}
+        self._pos_abrigo = {a["id"]: k for k, a in enumerate(self.abrigos)}
+
+    def confirmados(self) -> tuple[str, ...]:
+        """Ids dos abrigos confirmados pela Defesa Civil (só os que estão na lista de abrigos seguros)."""
+        import hoje
+
+        return tuple(sorted(i for i in hoje.abrigos_confirmados()["ids"] if i in self._pos_abrigo))
+
+    def vizinhos(self) -> tuple[np.ndarray, np.ndarray, tuple[str, ...]]:
+        """Abrigos mais próximos de cada casa: só entre os confirmados, se a Defesa Civil já confirmou algum."""
+        conf = self.confirmados()
+        if not conf:
+            return self.viz_idx, self.viz_dist, conf
+        if conf not in self._viz_conf:
+            pos = np.array([self._pos_abrigo[i] for i in conf])
+            arv = cKDTree(np.array([[self.abrigos[k]["lon"], self.abrigos[k]["lat"]] for k in pos]) * self._escala)
+            k = min(10, len(pos))
+            dist, idx = arv.query(self.df[["lon", "lat"]].to_numpy() * self._escala, k=k)
+            if k == 1:
+                dist, idx = dist[:, None], idx[:, None]
+            self._viz_conf = {conf: (pos[idx], dist)}
+        idx, dist = self._viz_conf[conf]
+        return idx, dist, conf
 
     def alocacao(self, cen: Cenario) -> tuple[np.ndarray, np.ndarray]:
-        chave = (round(cen.nivel_m, 2), cen.dique_falha, round(cen.chuva_mm))
+        viz_idx, viz_dist, conf = self.vizinhos()
+        chave = (round(cen.nivel_m, 2), cen.dique_falha, round(cen.chuva_mm), conf)
         if chave not in self._alocacoes:
             m = atingidos(self.df, cen).to_numpy()
-            self._alocacoes[chave] = alocar_abrigos(m, self.viz_idx, self.viz_dist, self.abrigos)
+            self._alocacoes[chave] = alocar_abrigos(m, viz_idx, viz_dist, self.abrigos)
             if len(self._alocacoes) > 64:
                 self._alocacoes.pop(next(iter(self._alocacoes)))
         return self._alocacoes[chave]
@@ -176,6 +201,10 @@ def diagnostico(p: PedidoDiagnostico):
     cen = Cenario(nivel_m=p.nivel_m, dique_falha=p.dique_falha, chuva_mm=p.chuva_mm)
     av = avaliar(dom, cen)
     abrigo = b.eq_por_id.get(dom.get("abrigo_id"))
+    viz_idx, viz_dist, conf = b.vizinhos()
+    if conf:  # Defesa Civil já confirmou abrigos: indica o confirmado mais próximo
+        abrigo = b.abrigos[viz_idx[i, 0]]
+        dom["abrigo_id"], dom["abrigo_dist_m"] = abrigo["id"], int(round(viz_dist[i, 0]))
     destino, dist = b.alocacao(cen)
     if destino[i] >= 0:  # domicílio atingido: usa o abrigo alocado com capacidade no cenário
         abrigo = b.abrigos[destino[i]]
@@ -202,7 +231,14 @@ def diagnostico(p: PedidoDiagnostico):
         "historico_2024_tipo": dom.get("tipo_2024"),
         "historico_2024_area": dom.get("alagado_2024"),
         "arroio_mais_proximo": {"nome": dom.get("arroio_nome"), "distancia_m": dom.get("arroio_dist_m"), "altura_acima_m": dom.get("altura_arroio_m")},
-        "abrigo": {"nome": abrigo["nome"], "endereco": abrigo["endereco"], "distancia_m": dom.get("abrigo_dist_m")} if abrigo else None,
+        "abrigo": {
+            "nome": abrigo["nome"],
+            "endereco": abrigo["endereco"],
+            "distancia_m": dom.get("abrigo_dist_m"),
+            "situacao": "abrigo CONFIRMADO pela Defesa Civil" if conf else "POSSÍVEL abrigo: a Defesa Civil ainda não confirmou quais abrigos vão abrir",
+        }
+        if abrigo
+        else None,
         "ubs": {"nome": ubs["nome"], "endereco": ubs["endereco"], "distancia_m": dom.get("ubs_dist_m")} if ubs else None,
     }
     orientacao = gerar_orientacao(contexto) if p.usar_ia else None
@@ -217,6 +253,7 @@ def diagnostico(p: PedidoDiagnostico):
         "cenario": {"nivel_m": cen.nivel_m, "dique_falha": cen.dique_falha, "chuva_mm": cen.chuva_mm, "descricao": cen.descricao()},
         **av,
         "abrigo": abrigo,
+        "abrigo_confirmado": bool(conf),
         "ubs": ubs,
         "orientacao": orientacao,
         "aviso": "Abrigos indicados são equipamentos em terreno seguro; a lista oficial deve ser validada pela Defesa Civil.",
@@ -303,6 +340,11 @@ def clima():
 
 
 # ------------------------------------------------------------------ situação de hoje
+class ConfirmacaoAbrigos(BaseModel):
+    ids: list[str]
+    responsavel: str | None = None
+
+
 class LeituraNivel(BaseModel):
     nivel_m: float = Field(..., ge=-1, le=6)
     responsavel: str | None = None
@@ -383,6 +425,42 @@ def api_registrar_nivel(leitura: LeituraNivel, x_token: str | None = Header(defa
     if token and x_token != token:
         raise HTTPException(401, "Token da Defesa Civil inválido.")
     return hoje.registrar_nivel(leitura.nivel_m, leitura.responsavel)
+
+
+@app.get("/api/abrigos")
+def api_abrigos():
+    """Escolas em terreno seguro que podem servir de abrigo, e quais a Defesa Civil já confirmou."""
+    import hoje
+
+    b = base()
+    estado = hoje.abrigos_confirmados()
+    conf = set(b.confirmados())
+    candidatos = [
+        {
+            "id": a["id"],
+            "nome": a["nome"],
+            "endereco": a["endereco"],
+            "bairro": a.get("micro"),
+            "capacidade_estimada": capacidade(a),
+            "lat": a["lat"],
+            "lon": a["lon"],
+            "confirmado": a["id"] in conf,
+        }
+        for a in sorted(b.abrigos, key=lambda a: ((a.get("micro") or "~"), a["nome"]))
+    ]
+    return {"confirmados": sorted(conf), "atualizado_em": estado.get("atualizado_em"), "candidatos": candidatos}
+
+
+@app.post("/api/abrigos/confirmados")
+def api_confirmar_abrigos(c: ConfirmacaoAbrigos, x_token: str | None = Header(default=None)):
+    """A Defesa Civil marca quais abrigos vão abrir. Lista vazia volta a mostrar 'possíveis abrigos'."""
+    import hoje
+
+    token = os.getenv("DEFESA_CIVIL_TOKEN")
+    if token and x_token != token:
+        raise HTTPException(401, "Token da Defesa Civil inválido.")
+    validos = [i for i in c.ids if i in base()._pos_abrigo]
+    return hoje.salvar_abrigos_confirmados(validos, c.responsavel)
 
 
 # ------------------------------------------------------------------ frontend compilado

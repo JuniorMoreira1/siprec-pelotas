@@ -104,6 +104,30 @@ def nivel_registrado() -> dict | None:
         return None
 
 
+ARQ_ABRIGOS = ARQ_NIVEL.parent / "abrigos_confirmados.json"
+
+
+def abrigos_confirmados() -> dict:
+    """Abrigos que a Defesa Civil confirmou que vão abrir. Lista vazia = ainda sem confirmação."""
+    if ARQ_ABRIGOS.exists():
+        try:
+            return json.loads(ARQ_ABRIGOS.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    return {"ids": [], "atualizado_em": None, "responsavel": None}
+
+
+def salvar_abrigos_confirmados(ids: list[str], responsavel: str | None = None) -> dict:
+    ARQ_ABRIGOS.parent.mkdir(parents=True, exist_ok=True)
+    dados = {
+        "ids": sorted(set(ids)),
+        "atualizado_em": datetime.now(FUSO).isoformat(timespec="minutes"),
+        "responsavel": (responsavel or "")[:60] or None,
+    }
+    ARQ_ABRIGOS.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+    return dados
+
+
 def registrar_nivel(nivel_m: float, responsavel: str | None = None) -> dict:
     ARQ_NIVEL.parent.mkdir(parents=True, exist_ok=True)
     dados = {

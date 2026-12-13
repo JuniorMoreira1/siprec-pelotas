@@ -53,9 +53,46 @@ export interface Diagnostico {
   motivos: string[]
   lamina_estimada_m: number | null
   abrigo: Equipamento | null
+  /** true quando a Defesa Civil já confirmou quais abrigos vão abrir */
+  abrigo_confirmado?: boolean
   ubs: Equipamento | null
   orientacao: { diagnostico: string; checklist: string[]; mensagem_curta: string; fonte: string }
   aviso: string
+}
+
+export interface AbrigoCandidato {
+  id: string
+  nome: string
+  endereco: string
+  bairro: string | null
+  capacidade_estimada: number
+  lat: number
+  lon: number
+  confirmado: boolean
+}
+
+export interface Abrigos {
+  confirmados: string[]
+  atualizado_em: string | null
+  candidatos: AbrigoCandidato[]
+}
+
+/** Kit de emergência e orientações oficiais: folder "Inundação" da Defesa Civil do RS e Governo do RS. */
+export const KIT_OFICIAL = {
+  itens: [
+    'Documentos importantes embalados em sacos plásticos',
+    'Água potável',
+    'Muda de roupas',
+    'Remédios de uso contínuo',
+  ],
+  ao_sair: [
+    'Se mora em área de risco, saia com antecedência',
+    'Ao sair, desligue a chave geral de luz, a água e o gás',
+    'Não atravesse água a pé ou de carro',
+    'Receba os alertas: envie seu CEP por SMS para 40199',
+  ],
+  fonte: 'Defesa Civil do RS · folder "Inundação"',
+  link: 'https://www.defesacivil.rs.gov.br/material-para-impressao',
 }
 
 export interface ResultadoBusca {
@@ -185,6 +222,13 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nivel_m }),
     }).then(json<Hoje['nivel_canal']>),
+  abrigos: () => fetch('/api/abrigos').then(json<Abrigos>),
+  confirmarAbrigos: (ids: string[]) =>
+    fetch('/api/abrigos/confirmados', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    }).then(json<{ ids: string[]; atualizado_em: string | null }>),
   ia: () => fetch('/api/ia').then(json<{ provedor: string; modelo: string | null }>),
 }
 
