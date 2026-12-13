@@ -230,7 +230,7 @@ export default function Sala({
       <div className="mt-2 border-t border-slate-200 pt-4">
         <h3 className="mb-3 text-lg font-bold text-slate-900">Acompanhamento diário</h3>
         <div className="flex flex-col gap-4">
-      <PainelHoje hoje={hoje} compacto />
+      <PainelHoje hoje={hoje} modo="defesa" />
 
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center gap-2 font-bold">

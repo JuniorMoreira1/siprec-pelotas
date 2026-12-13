@@ -53,18 +53,26 @@ const COR_CLASSE: Record<ClasseVazao['rotulo'], string> = {
 }
 
 /** Gráfico simples da vazão (passado + previsão) com a linha de vazão alta (só 5% dos dias passam dela). */
-function Grafico({ v }: { v: NonNullable<Hoje['vazao_guaiba']> }) {
+function Grafico({ v, com2024 }: { v: NonNullable<Hoje['vazao_guaiba']>; com2024?: boolean }) {
   const W = 300
   const H = 70
   const ref = v.referencia_p95_m3s
-  const max = Math.max(ref ?? 0, ...v.serie.map((x) => x.m3s)) * 1.1
+  const max = Math.max(ref ?? 0, com2024 ? v.pico_2024_m3s : 0, ...v.serie.map((x) => x.m3s)) * 1.1
   const hoje = new Date().toISOString().slice(0, 10)
   const x = (i: number) => (i / Math.max(1, v.serie.length - 1)) * W
   const y = (m: number) => H - (m / max) * H
   const pts = v.serie.map((p, i) => `${x(i).toFixed(1)},${y(p.m3s).toFixed(1)}`).join(' ')
   const iHoje = Math.max(0, v.serie.findIndex((p) => p.data >= hoje))
   return (
-    <svg viewBox={`0 0 ${W} ${H + 14}`} className="mt-2 w-full" role="img" aria-label="Vazão do Jacuí: últimos 7 dias e previsão de 15 dias">
+    <svg viewBox={`0 -12 ${W} ${H + 26}`} className="mt-2 w-full" role="img" aria-label="Vazão do Jacuí: últimos 7 dias e previsão de 15 dias">
+      {com2024 && (
+        <>
+          <line x1={0} x2={W} y1={y(v.pico_2024_m3s)} y2={y(v.pico_2024_m3s)} stroke="#dc2626" strokeDasharray="4 3" strokeWidth={1.2} />
+          <text x={4} y={y(v.pico_2024_m3s) - 3} fontSize={9} fill="#dc2626">
+            pico da enchente de maio/2024 ({num(v.pico_2024_m3s)} m³/s)
+          </text>
+        </>
+      )}
       {ref && (
         <>
           <line x1={0} x2={W} y1={y(ref)} y2={y(ref)} stroke="#d97706" strokeDasharray="4 3" strokeWidth={1.2} />
@@ -86,7 +94,8 @@ function Grafico({ v }: { v: NonNullable<Hoje['vazao_guaiba']> }) {
   )
 }
 
-export default function PainelHoje({ hoje, compacto }: { hoje: Hoje | null; compacto?: boolean }) {
+export default function PainelHoje({ hoje, modo = 'morador' }: { hoje: Hoje | null; modo?: 'morador' | 'defesa' }) {
+  const defesa = modo === 'defesa'
   if (!hoje) return null
   const e = ESTADO[hoje.vigilancia.estado]
   const v = hoje.vazao_guaiba
@@ -112,12 +121,13 @@ export default function PainelHoje({ hoje, compacto }: { hoje: Hoje | null; comp
         <p className="font-medium">{hoje.vigilancia.texto}</p>
         {hoje.vigilancia.motivos.length > 0 && (
           <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">
-            {hoje.vigilancia.motivos.map((m) => (
+            {hoje.vigilancia.motivos.map((m) => (defesa || !m.startsWith('Rio Jacuí') ? m : `Mais água que o normal chegando à Lagoa dos Patos (vazão ${v?.classe_pico?.rotulo ?? 'alta'}).`)).map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>
         )}
-        <div className={`mt-3 grid gap-3 ${compacto ? 'grid-cols-1' : 'md:grid-cols-3'}`}>
+        <div className={`mt-3 grid gap-3 ${defesa ? 'grid-cols-1' : 'md:grid-cols-2'}`}>
+          {defesa && (
           <div className="rounded-xl bg-slate-50 p-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
               <Waves size={14} /> Água chegando à Lagoa dos Patos
@@ -133,13 +143,23 @@ export default function PainelHoje({ hoje, compacto }: { hoje: Hoje | null; comp
                     <span className="text-slate-500">maior que em {v.classe_pico.pct_dias}% dos dias dos últimos 10 anos</span>
                   </div>
                 )}
-                <div className="mt-0.5 text-xs text-slate-500">rio Jacuí, principal entrada de água da Lagoa dos Patos</div>
-                {!compacto && <Grafico v={v} />}
+                <div className="mt-2 text-xs text-slate-600">
+                  Comparado à enchente de 2024: o pico previsto é <b>{v.pct_2024}%</b> do pico de maio/2024 ({num(v.pico_2024_m3s)} m³/s)
+                </div>
+                <div className="mt-1 h-2 rounded bg-slate-200">
+                  <div
+                    className={`h-2 rounded ${v.pct_2024 >= 60 ? 'bg-red-600' : v.pct_2024 >= 30 ? 'bg-amber-500' : 'bg-emerald-600'}`}
+                    style={{ width: `${Math.min(100, v.pct_2024)}%` }}
+                  />
+                </div>
+                <div className="mt-1 text-xs text-slate-500">rio Jacuí, principal entrada de água da Lagoa dos Patos · chega a Pelotas em 7 a 10 dias</div>
+                <Grafico v={v} com2024 />
               </>
             ) : (
               <div className="mt-1 text-sm text-slate-500">Previsão indisponível agora.</div>
             )}
           </div>
+          )}
           <div className="rounded-xl bg-slate-50 p-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
               <CloudRain size={14} /> Chuva prevista em Pelotas
@@ -209,7 +229,7 @@ export default function PainelHoje({ hoje, compacto }: { hoje: Hoje | null; comp
             </ul>
           </div>
         </div>
-        {!compacto && (
+        {!defesa && (
           <p className="mt-3 text-xs text-slate-500">
             Dados reais, atualizados automaticamente: chuva prevista do{' '}
             <a className="underline" href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">Open-Meteo</a> (modelos meteorológicos ECMWF, GFS e outros) e vazão prevista dos rios do{' '}
