@@ -1,4 +1,4 @@
-import { Bot, CalendarDays, CloudRain, Home, LineChart, MapPin, ShieldCheck, ShieldX, Type, Waves } from 'lucide-react'
+import { Bot, CalendarDays, CloudRain, Home, LineChart, Map, MapPin, ShieldCheck, ShieldX, Type, Waves } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Cenario, Diagnostico, Equipamento, Hoje, ResultadoBusca, Situacao } from './api'
 import { api } from './api'
@@ -253,7 +253,7 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
               </span>
               <span className={`flex items-center gap-1.5 font-semibold ${cenario.dique_falha ? 'text-red-700' : 'text-slate-800'}`}>
                 {cenario.dique_falha ? <ShieldX size={15} /> : <ShieldCheck size={15} className="text-slate-500" />}
-                {cenario.dique_falha ? 'Falha no dique' : 'Dique íntegro'}
+                {cenario.dique_falha ? 'Falha no dique' : 'Dique funcionando'}
               </span>
               {ia && tela === 'defesa' && (
                 <span className="ml-auto hidden items-center gap-1.5 rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-800 ring-1 ring-violet-200 lg:flex">
@@ -262,6 +262,13 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
                 </span>
               )}
             </div>
+
+            <button
+              onClick={() => mapaRef.current?.scrollIntoView({ behavior: 'smooth' })}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-marca bg-white px-4 py-2.5 font-bold text-marca md:hidden"
+            >
+              <Map size={18} /> Ver no mapa
+            </button>
 
             <div className="mt-5 grid gap-5 md:grid-cols-[minmax(360px,460px)_1fr]">
               <div className="min-w-0">

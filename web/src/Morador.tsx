@@ -256,7 +256,6 @@ export default function Morador({
     return (
       <div className="flex flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 md:p-6">
         <div>
-          <div className="text-sm font-semibold text-slate-500">Endereço</div>
           <h2 className="text-3xl font-extrabold text-slate-900">Onde você mora?</h2>
           <p className="mt-2 text-lg text-slate-700">Digite o nome da sua rua e o número. Mostramos se a sua casa corre risco, o que fazer e para onde ir.</p>
         </div>
