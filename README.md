@@ -81,8 +81,7 @@ Para desenvolvimento do frontend: `cd web && npm run dev`. O proxy envia `/api` 
 ### IA
 
 - **Groq (padrão):** crie uma chave gratuita em console.groq.com e coloque em `.env` como `GROQ_API_KEY=`. **Nunca envie o `.env` para o Git.**
-- **Sem nuvem (opcional):** com o [Ollama](https://ollama.com), use `ollama pull llama3.2:3b` e `OLLAMA_URL=http://localhost:11434` no `.env`. O modelo é menor, então é mais lento e escreve pior.
-- **Sem nenhum dos dois:** o sistema usa textos padrão.
+- **Sem chave:** o sistema usa textos padrão e continua funcionando.
 
 ### Docker (implantação)
 

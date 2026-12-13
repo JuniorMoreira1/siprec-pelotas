@@ -1,10 +1,8 @@
 """Camada de IA: transforma o diagnóstico (já decidido pelo motor de regras) em orientação
 clara e em um checklist adaptado ao histórico do local.
 
-Provedores compatíveis com a API OpenAI, todos com modelos abertos:
-  - Groq   (GROQ_API_KEY), modelo gpt-oss-120b -> padrão
-  - Ollama (OLLAMA_URL, ex. http://localhost:11434) -> roda 100% local, sem nuvem
-Sem provedor disponível, usa texto padrão (o sistema nunca fica sem resposta).
+Provedor: Groq (GROQ_API_KEY), modelo aberto gpt-oss-120b (pesos abertos, licença Apache 2.0).
+Sem chave configurada, usa texto padrão (o sistema nunca fica sem resposta).
 A IA NÃO decide nível de alerta, abrigo nem UBS: isso vem do motor de regras.
 """
 from __future__ import annotations
@@ -71,12 +69,6 @@ def _provedor() -> tuple[str, str, dict] | None:
             os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
             {"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"},
         )
-    if os.getenv("OLLAMA_URL"):
-        return (
-            os.environ["OLLAMA_URL"].rstrip("/") + "/v1/chat/completions",
-            os.getenv("OLLAMA_MODEL", "llama3.2:3b"),
-            {},
-        )
     return None
 
 
@@ -89,7 +81,7 @@ def nome_provedor() -> str:
     p = _provedor()
     if not p:
         return "texto-padrao"
-    return "groq" if "groq" in p[0] else "ollama"
+    return "groq"
 
 
 def gerar_orientacao(contexto: dict) -> dict:

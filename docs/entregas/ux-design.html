@@ -1,10 +1,10 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Escudo Pelotas · UX/Design dos protótipos</title>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>SIPREC · UX/Design</title>
 <style>
 @page{size:A4 landscape;margin:10mm}
 body{font-family:"Segoe UI",system-ui,sans-serif;color:#1e293b;margin:0;font-size:12.5px;line-height:1.45}
 .pg{page-break-after:always;height:188mm;display:flex;flex-direction:column}
 .pg:last-child{page-break-after:auto}
-h1{color:#0f3d68;font-size:22px;margin:0}h2{color:#0f3d68;font-size:17px;margin:0 0 4px}
+h1{color:#102a43;font-size:22px;margin:0}h2{color:#102a43;font-size:17px;margin:0 0 4px}
 .sub{color:#64748b;margin-bottom:8px}
 .grid{display:grid;grid-template-columns:2.2fr 1fr;gap:12px;flex:1;min-height:0}
 img{max-width:100%;max-height:100%;border:1px solid #cbd5e1;border-radius:6px;object-fit:contain}
@@ -13,39 +13,44 @@ ul{margin:4px 0;padding-left:18px}li{margin:3px 0}
 .chip{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:middle;margin-right:4px}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .card{border:1px solid #e2e8f0;border-radius:8px;padding:10px}
+.topo{display:flex;align-items:center;gap:10px}.topo img{border:0;height:42px}
 </style></head><body>
 
-<div class="pg"><h1>Escudo Pelotas · UX/Design dos protótipos</h1>
-<div class="sub">Equipe Tortinha de Limão · HACKAPEL 2026 · protótipo funcional (React + Leaflet + OpenStreetMap), telas capturadas do sistema rodando com dados reais do kit</div>
+<div class="pg"><div class="topo"><img src="../../web/public/marca/simbolo.png"><div><h1>SIPREC · UX/Design</h1>
+<div class="sub">Sistema Integrado de Prevenção e Resposta a Eventos Climáticos · Equipe Tortinha de Limão · HACKAPEL 2026 · telas capturadas do sistema rodando com dados reais</div></div></div>
 <div class="cards">
-<div class="card"><h2>Para quem</h2><ul><li><b>Morador de área de risco</b>: quer saber, em segundos, se a casa vai alagar, o que fazer e para onde ir, inclusive sem internet.</li><li><b>Defesa Civil</b>: precisa decidir antes da água chegar quem alertar, o que evacuar e quantas vagas de abrigo abrir.</li></ul></div>
-<div class="card"><h2>Princípios</h2><ul><li><b>Uma pergunta por tela</b>: "Minha casa está em risco?"</li><li><b>Cor = nível</b>: vermelho (crítico), âmbar (atenção), verde (baixo), sempre acompanhado de texto.</li><li><b>Transparência</b>: o nível vem de regras; "Por que este nível?" mostra os motivos.</li><li><b>Offline primeiro</b>: PWA e passaporte imprimível.</li></ul></div>
-<div class="card"><h2>Identidade</h2><p><span class="chip" style="background:#0f3d68"></span>#0F3D68 azul institucional · <span class="chip" style="background:#b91c1c"></span>crítico · <span class="chip" style="background:#f59e0b"></span>atenção · <span class="chip" style="background:#059669"></span>baixo/abrigo · <span class="chip" style="background:#7c3aed"></span>saúde (UBS)</p><p>Tipografia do sistema (sem download), números tabulares, contraste AA, alvos de toque ≥ 40 px, linguagem simples e sem jargão.</p></div>
+<div class="card"><h2>Para quem</h2><ul><li><b>Morador</b>: saber em segundos se a casa corre risco hoje, o que fazer e para onde ir, inclusive sem internet. Inclui idosos com pouca familiaridade com tecnologia.</li><li><b>Defesa Civil</b>: acompanhar o dia, decidir quem alertar, o que evacuar e quais abrigos abrir antes de a água chegar.</li></ul></div>
+<div class="card"><h2>Princípios</h2><ul><li><b>Uma pergunta por tela</b>: "Minha casa corre risco?"</li><li><b>Hoje primeiro</b>: abre na previsão real; 2024 é só comparação.</li><li><b>Cor + texto</b>: vermelho (crítico), âmbar (atenção), verde (baixo).</li><li><b>Sem jargão</b>, letra ajustável (A+) e leitura em voz alta.</li><li><b>Transparência</b>: regras decidem o risco; a IA explica.</li><li><b>Offline</b>: PWA e plano imprimível.</li></ul></div>
+<div class="card"><h2>Identidade</h2><p><span class="chip" style="background:#102a43"></span>#102A43 azul do logo · <span class="chip" style="background:#0f6b5c"></span>#0F6B5C ação · <span class="chip" style="background:#b91c1c"></span>crítico · <span class="chip" style="background:#d97706"></span>atenção · <span class="chip" style="background:#059669"></span>baixo/abrigo · <span class="chip" style="background:#7c3aed"></span>saúde e IA</p><p>Cabeçalho branco com abas, título por tela, faixa de cenário, conteúdo à esquerda e mapa em cartão à direita. Alvos de toque ≥ 44 px, contraste AA.</p></div>
 </div>
-<h2 style="margin-top:12px">Jornada do morador</h2>
-<p>Recebe o alerta (SMS 40199 / WhatsApp da Defesa Civil) → abre o link → digita a rua ou toca no mapa → vê nível, motivo, abrigo e UBS → marca o checklist → gera o <b>Passaporte Offline</b> → quando a rede cai, o passaporte continua no celular e no papel.</p>
+<h2 style="margin-top:10px">Jornada do morador</h2>
+<p>Recebe o alerta (SMS 40199 ou WhatsApp) → abre o link → digita a rua ou toca no mapa → vê o risco de hoje e o motivo → <b>1. Para onde ir</b> (abrigo possível ou confirmado, tempo a pé, como chegar, ligar 199) → <b>2. O que fazer</b> (checklist e mala de emergência oficial) → <b>3. Guardar e compartilhar</b> (plano no celular, impressão, WhatsApp).</p>
 <h2>Jornada da Defesa Civil</h2>
-<p>Ajusta o nível previsto do Canal São Gonçalo (ou o atalho "Maio/2024") → liga "Falha no dique" para o pior caso → lê domicílios e pessoas atingidas, equipamentos a evacuar, microrregiões prioritárias e abrigos superlotados → decide onde alertar primeiro e quais abrigos extras abrir.</p>
+<p>Abre a aba <b>Hoje</b> → lê a situação do dia → registra a régua do Canal São Gonçalo → confirma os abrigos que vão abrir (o sistema avisa se faltam vagas e sugere escolas) → lê o impacto previsto e o boletim da IA com o SMS → imprime o relatório ou baixa a planilha. Na aba <b>Simular cenário</b>, testa chuva, nível do canal e falha no dique.</p>
 <div class="img" style="flex:1;margin-top:6px"><img src="telas/1-inicio.png"></div>
 </div>
 
-<div class="pg"><h2>Visão Morador: risco crítico (Laranjal, cenário maio/2024)</h2><div class="grid">
+<div class="pg"><h2>Minha casa: hoje, com a previsão real</h2><div class="grid">
+<div class="img"><img src="telas/3-morador-hoje.png"></div>
+<div><ul><li><b>Faixa de cenário</b>: "Previsão real de hoje", data, canal, chuva e dique.</li><li><b>Hoje / Se for como em 2024</b>: um toque para comparar.</li><li><b>Caixa de risco</b> com cor, frase simples, contexto do dia e "Pelotas hoje: Alerta" explicando se a casa está ou não entre as áreas em risco.</li><li><b>Ouvir em voz alta</b> com a voz do próprio celular.</li><li><b>Mapa</b>: sua casa, abrigo seguro, UBS e camadas com legenda em português simples.</li></ul></div></div></div>
+
+<div class="pg"><h2>Minha casa: risco crítico (simulação de maio/2024)</h2><div class="grid">
 <div class="img"><img src="telas/2-morador-critico.png"></div>
-<div><ul><li><b>Barra de cenário</b> compartilhada: nível do canal, falha no dique, atalhos e sinal de previsão Open-Meteo.</li><li><b>Card de nível</b> no topo: maior contraste e a lâmina de água estimada.</li><li><b>Três números-chave</b>: terreno, dique e se alagou em 2024.</li><li><b>Orientação</b> escrita pela IA (Llama) em linguagem simples; as regras técnicas ficam a um clique.</li><li><b>Abrigo e UBS</b> com distância, cota e vagas; aviso de que a lista precisa de validação oficial.</li><li><b>Mapa</b>: casa (cor do nível), rota tracejada até o abrigo (verde) e até a UBS (roxo), camadas do Decreto 7.072, áreas alagadas em 2024 e mapa de risco de 07/05.</li></ul></div></div></div>
+<div><ul><li>Mesma casa do Laranjal no cenário de 2024: a água pode chegar a cerca de 1,6 m no terreno.</li><li><b>Para onde ir</b> abre com o aviso em destaque: <b>"Possível abrigo: ainda não confirmado"</b> (âmbar) ou <b>"Abrigo confirmado pela Defesa Civil"</b> (verde).</li><li>Distância e tempo a pé; acima de 1,5 km, orientação para pedir transporte pelo 199.</li><li>Botões grandes: <b>Como chegar</b> e <b>Ligar 199</b>.</li></ul></div></div></div>
 
-<div class="pg"><h2>Visão Morador: atenção (Fragata) e versão celular</h2><div class="grid">
-<div class="img"><img src="telas/3-morador-atencao.png"></div>
-<div class="img" style="flex-direction:column;gap:6px"><img src="telas/7-celular.png" style="max-height:150mm"><p>No celular, o mapa fica em cima e o painel embaixo. O cabeçalho se compacta e os atalhos quebram linha.</p></div></div></div>
+<div class="pg"><h2>Celular</h2><div class="grid">
+<div class="img"><img src="telas/7-celular.png" style="max-height:180mm"></div>
+<div><ul><li>Resultado primeiro; mapa embaixo, com o botão <b>Ver no mapa</b> no alto.</li><li>Abas com nome escrito (Início, Morador, Sala).</li><li><b>A+</b> amarelo sempre visível: letra 100%, 115% ou 130%.</li><li>Validado com 4 personas (jovem e idoso, morador e Defesa Civil) em várias rodadas, incluindo uma simulação com a previsão real.</li></ul></div></div></div>
 
-<div class="pg"><h2>Sala de Situação: maio/2024 com dique funcionando</h2><div class="grid">
-<div class="img"><img src="telas/4-sala-2024.png"></div>
-<div><ul><li><b>4 indicadores</b>: domicílios, pessoas, quem depende só do dique e pessoas sem vaga em abrigo.</li><li><b>Equipamentos a evacuar</b> ordenados pela lâmina de água.</li><li><b>Microrregiões</b> em barras, para segmentar alertas.</li><li><b>Abrigos</b>: demanda × capacidade, com cor por ocupação.</li><li><b>Mapa</b>: círculos proporcionais às pessoas por abrigo; anéis vermelhos marcam equipamentos atingidos.</li><li>As <b>premissas</b> do cálculo ficam visíveis e são ajustáveis.</li></ul></div></div></div>
+<div class="pg"><h2>Sala de Situação: aba Hoje</h2><div class="grid">
+<div class="img"><img src="telas/4-sala-hoje.png"></div>
+<div><ul><li><b>Situação do dia</b> em uma frase (Normal, Em observação, Alerta).</li><li><b>Régua do Canal São Gonçalo</b>: a leitura atualiza o risco para toda a população.</li><li><b>Abrigos que vão abrir</b>: a Defesa Civil escolhe; o cartão fica vermelho e sugere escolas quando faltam vagas.</li><li><b>Impacto previsto</b> separado em canal, arroios e os dois.</li><li><b>Boletim da IA</b>: resumo, 3 prioridades e SMS, que passa de "prepare-se" para "evacue" conforme a gravidade.</li><li>Mapa destaca os canais que podem transbordar.</li></ul></div></div></div>
 
 <div class="pg"><h2>Sala de Situação: e se o dique falhar?</h2><div class="grid">
 <div class="img"><img src="telas/5-sala-falha.png"></div>
-<div><p>O mesmo nível de 2024, com falha no dique, leva de <b>5.185</b> para <b>29.582</b> domicílios atingidos e <b>17</b> equipamentos a evacuar. Cerca de <b>14 mil pessoas</b> ficariam sem vaga, distribuídas em 18 abrigos superlotados.</p><p>Esse contraste é a mensagem central para a gestão: o dique protege cerca de 24 mil domicílios, e o sistema mostra o custo de cada cenário <b>antes</b> do evento.</p></div></div></div>
+<div><p>Com o nível de 2024 (3,13 m) e 130 mm de chuva, o sistema estima <b>7.325</b> casas atingidas com o dique funcionando. Com falha no dique, são <b>30.736</b> casas (cerca de <b>79.914</b> pessoas), <b>17</b> UBS e escolas a evacuar e cerca de <b>15 mil pessoas</b> sem vaga em abrigo.</p><p>É a mensagem central para a gestão: o sistema mostra o custo de cada cenário <b>antes</b> do evento. Os limites de chuva e de evacuação são uma calibração inicial, ajustável pela Defesa Civil.</p></div></div></div>
 
-<div class="pg"><h2>Passaporte Offline</h2><div class="grid">
+<div class="pg"><h2>Plano de emergência (Passaporte Offline)</h2><div class="grid">
 <div class="img"><img src="telas/6-passaporte.png"></div>
-<div><ul><li>Uma página A4, legível impressa em preto e branco.</li><li><b>Para onde ir</b> e <b>Atendimento de saúde</b> em blocos de destaque.</li><li>Mini-mapa da casa até o abrigo, para orientar sem GPS.</li><li>Checklist com caixas para marcar à caneta.</li><li>Telefones de emergência.</li><li>QR Code que abre a versão atualizada quando houver internet.</li><li>Salvo no aparelho (PWA, Service Worker): abre sem rede.</li></ul></div></div></div>
+<div><ul><li>Uma página A4, legível em preto e branco.</li><li>Risco, abrigo (com o status de confirmação) e UBS em destaque.</li><li>Mini-mapa da casa até o abrigo.</li><li>Checklist para marcar à caneta e <b>mala de emergência</b> da Defesa Civil do RS (folder "Inundação"), com o SMS 40199.</li><li>Telefones de emergência e QR Code para a versão atualizada.</li><li>Fica salvo no celular (PWA) e abre sem internet.</li></ul></div></div></div>
 </body></html>

@@ -258,7 +258,7 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
               {ia && tela === 'defesa' && (
                 <span className="ml-auto hidden items-center gap-1.5 rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-800 ring-1 ring-violet-200 lg:flex">
                   <Bot size={13} />
-                  {ia.modelo ? `IA: ${ia.provedor === 'groq' ? 'gpt-oss-120b (Groq)' : 'Llama 3.2 (local)'}` : 'IA desligada (texto padrão)'}
+                  {ia.modelo ? 'IA: gpt-oss-120b (Groq)' : 'IA desligada (texto padrão)'}
                 </span>
               )}
             </div>

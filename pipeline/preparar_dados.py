@@ -1,4 +1,4 @@
-"""Pipeline de dados do Escudo Pelotas.
+"""Pipeline de dados do SIPREC.
 
 Lê o kit oficial do HACKAPEL 2026 (KML, SHP, XLSX e o Modelo Digital de Terreno de 50 cm)
 e gera:
