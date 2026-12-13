@@ -88,6 +88,7 @@ def avaliar(dom: dict, cenario: Cenario) -> dict:
     tipo = dom.get("tipo_2024")
     motivos: list[str] = []
     lamina = None
+    agua_entra = False  # a água chega ao terreno (sem proteção do dique)
 
     if cota is None or (isinstance(cota, float) and np.isnan(cota)):
         nivel = "SEM_DADO"
@@ -96,6 +97,7 @@ def avaliar(dom: dict, cenario: Cenario) -> dict:
         lamina = round(cenario.nivel_m - cota, 2)
         protegido = dentro is True and not cenario.dique_falha
         if lamina > 0 and not protegido:
+            agua_entra = True
             nivel = "CRITICO" if lamina >= LAMINA_CRITICA_M else "ATENCAO"
             motivos.append(
                 f"O terreno está a {_m(cota)}, abaixo do nível previsto do canal ({_m(cenario.nivel_m)}): "
@@ -138,6 +140,7 @@ def avaliar(dom: dict, cenario: Cenario) -> dict:
         lam_a = round(sub - alt, 2)
         nome = dom.get("arroio_nome") or "um arroio"
         if lam_a > 0:
+            agua_entra = True
             n_a = "CRITICO" if lam_a >= LAMINA_CRITICA_M else "ATENCAO"
             motivos.append(
                 f"Com {cenario.chuva_mm:.0f} mm de chuva, o {nome} ({dist} m daqui) pode subir cerca de {_m(sub, 1)}. "
@@ -164,6 +167,10 @@ def avaliar(dom: dict, cenario: Cenario) -> dict:
             nivel = "CRITICO" if nivel == "ATENCAO" else "ATENCAO"
     if dom.get("risco_0705") == "Evacuação Imediata":
         motivos.append("Está na área de evacuação imediata do mapa de risco de 07/05/2024.")
+        # Precaução: área que já precisou ser evacuada em 2024 + água entrando no terreno = sair de casa.
+        if agua_entra and nivel == "ATENCAO":
+            nivel = "CRITICO"
+            motivos.append("Como a água chega ao terreno numa área que já precisou ser evacuada em 2024, a orientação é sair de casa.")
     if (dom.get("precisao") or 1) >= 3:
         motivos.append("A coordenada do IBGE para este endereço é aproximada (face de quadra ou setor).")
 
