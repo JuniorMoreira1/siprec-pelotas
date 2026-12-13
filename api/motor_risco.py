@@ -12,6 +12,8 @@ A IA nunca altera o resultado deste módulo.
 """
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -29,6 +31,11 @@ CHUVA_MM_POR_METRO = 100  # cada 100 mm a mais sobe ~1 m o arroio
 SUBIDA_MAX_M = 2.0
 ARROIO_RAIO_M = 150
 CHUVA_DRENAGEM_MM = 50    # a partir daqui voltam os problemas de drenagem/esgoto registrados em 2024
+
+
+def _romanos(nome: str) -> str:
+    """'Parque Urbano Iii' -> 'Parque Urbano III'."""
+    return re.sub(r"\b(I{1,3}|Iv|Vi{0,3}|Ix|Xi{0,3})\b", lambda m: m.group(0).upper(), nome, flags=re.I) if nome else nome
 
 
 def subida_arroio(chuva_mm: float) -> float:
@@ -230,7 +237,7 @@ def situacao(
     micro_lista = [
         {
             "codigo": "—" if pd.isna(c) else c,
-            "nome": "Sem microrregião" if pd.isna(n) or not n else n,
+            "nome": "Sem microrregião" if pd.isna(n) or not n else _romanos(n),
             "domicilios": int(r.domicilios),
             "lat": round(float(r.lat), 5),
             "lon": round(float(r.lon), 5),

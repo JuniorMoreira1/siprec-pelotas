@@ -169,6 +169,9 @@ sem inventar outros. Seja coerente com o "contexto_do_dia" quando ele vier:
   checar drenagem e bueiros nesses locais, acompanhar a régua e a previsão, orientar a população a
   preparar o plano). Não mande evacuar nem abrir abrigos.
 - Se houver domicílios atingidos, cite os bairros e equipamentos recebidos.
+- Todos os números de domicílios e pessoas são PREVISÕES do modelo, não fatos. Escreva "podem ser
+  atingidas", "risco de alagamento"; nunca "inundadas", "alagadas" ou "já inundados". No SMS, não
+  cite número de casas.
 - A "régua" mede o NÍVEL DO CANAL SÃO GONÇALO (não mede chuva). Escreva o nível de vigilância em
   letras minúsculas ("em observação", "em alerta"), nunca como código.
 Responda SOMENTE com JSON:
@@ -188,7 +191,12 @@ def _limpar_boletim(v):
         return v
     for cod, txt in _CODIGOS.items():
         v = re.sub(rf"\b{cod}\b", txt, v)
-    return re.sub(r"r[ée]gua (de|das) chuvas?", "régua do Canal São Gonçalo", v, flags=re.I)
+    v = re.sub(r"r[ée]gua (de|das) chuvas?", "régua do Canal São Gonçalo", v, flags=re.I)
+    # Previsão não é fato: "já inundados" / "casas inundadas" viram "podem ser atingidas".
+    v = re.sub(r"\bj[áa] (inundad|alagad)\w*", "que podem ser atingidos", v, flags=re.I)
+    v = re.sub(r"\b(domic[íi]lios|casas|im[óo]veis) (inundad|alagad)\w*", r"\1 que podem ser atingidas", v, flags=re.I)
+    v = re.sub(r"\b(inundad|alagad)(o|a)s\b", "que podem ser atingidas", v, flags=re.I)
+    return v
 
 
 def _milhar(n: int) -> str:
