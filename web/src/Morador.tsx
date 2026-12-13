@@ -276,9 +276,12 @@ export default function Morador({
           <p className="mt-2 text-lg text-slate-700">Digite o nome da sua rua e o número. Mostramos se a sua casa corre risco, o que fazer e para onde ir.</p>
         </div>
         <Busca onEscolher={onEscolher} grande />
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-slate-800 ring-1 ring-amber-200">
+          Letra pequena? Toque em <b className="rounded bg-amber-300 px-1.5">A+</b> no alto da tela.
+        </p>
         {erro && <div className="rounded-xl bg-red-50 p-3 text-red-800">{erro}</div>}
         <p className="text-slate-700">
-          Ou toque na sua casa no mapa <span className="md:hidden">aqui embaixo</span>.
+          Ou toque na sua casa no mapa<span className="md:hidden"> aqui embaixo</span>.
         </p>
         <div>
           <div className="mb-2 font-semibold text-slate-700">Ou veja um exemplo:</div>
@@ -310,7 +313,9 @@ export default function Morador({
 
   const d = diag.domicilio
   const v = VEREDITO[diag.nivel_alerta]
-  const total = diag.orientacao.checklist.length
+  // O botão de salvar já está no passo 3: não repetir no checklist.
+  const checklist = diag.orientacao.checklist.filter((x) => !/passaporte|salve (este|o) plano/i.test(x))
+  const total = checklist.length
   const eh2024 = iguais(cenario, EXEMPLO_2024)
   const semLeitura = ehHoje && !hoje?.nivel_canal
 
@@ -327,7 +332,7 @@ export default function Morador({
     diag.abrigo ? `Para onde ir: ${diag.abrigo.nome}, ${diag.abrigo.endereco}, a ${metros(d.abrigo_dist_m)} daqui.` : '',
     diag.ubs ? `Atendimento de saúde: ${diag.ubs.nome}.` : '',
     'O que fazer antes de faltar luz:',
-    ...diag.orientacao.checklist,
+    ...checklist,
     'Em emergência, ligue 199 para a Defesa Civil.',
   ].join(' ')
 
@@ -444,7 +449,7 @@ export default function Morador({
           <div className="h-2 rounded-full bg-emerald-500 transition-all" style={{ width: `${(100 * feitos.size) / Math.max(1, total)}%` }} />
         </div>
         <ul className="space-y-2">
-          {diag.orientacao.checklist.map((item, i) => (
+          {checklist.map((item, i) => (
             <li key={item}>
               <button
                 className="flex w-full items-start gap-3 rounded-lg p-1.5 text-left text-lg hover:bg-slate-50"

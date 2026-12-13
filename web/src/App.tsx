@@ -192,11 +192,11 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
         </nav>
         <button
           onClick={aumentarLetra}
-          className="flex shrink-0 items-center gap-1 rounded-xl bg-white/10 px-2.5 py-1.5 text-sm font-bold hover:bg-white/20"
+          className="flex shrink-0 items-center gap-1 rounded-xl bg-amber-300 px-2.5 py-1.5 text-sm font-extrabold text-slate-900 hover:bg-amber-200"
           title="Aumentar o tamanho da letra"
           aria-label={`Tamanho da letra: ${letra}%. Toque para mudar.`}
         >
-          <Type size={16} /> A+
+          <Type size={16} /> A+ <span className="hidden md:inline">Letra maior</span>
           {letra > 100 && <span className="hidden text-xs opacity-80 sm:inline">{letra}%</span>}
         </button>
         {ia && tela === 'defesa' && (

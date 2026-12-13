@@ -188,7 +188,11 @@ def diagnostico(p: PedidoDiagnostico):
         "nivel_alerta": av["nivel_alerta"],
         "motivos": av["motivos"],
         "cota_terreno_m": dom.get("cota"),
-        "dentro_do_dique": dom.get("dentro_dique"),
+        "protecao_do_dique": {
+            True: "a casa fica DENTRO da área protegida pelo dique"
+            + (" (e neste cenário o dique falha)" if cen.dique_falha else " (o dique está funcionando neste cenário)"),
+            False: "a casa fica FORA da área protegida pelo dique: o dique não a protege (isso não quer dizer que o dique esteja desligado)",
+        }.get(dom.get("dentro_dique"), "sem informação sobre o dique"),
         "faixa_decreto_7072": dom.get("faixa_decreto"),
         "historico_2024_tipo": dom.get("tipo_2024"),
         "historico_2024_area": dom.get("alagado_2024"),
@@ -226,9 +230,24 @@ _clima_cache: dict = {}
 
 
 @app.get("/api/boletim")
-def api_boletim(nivel_m: float = Query(3.13, ge=0, le=6), dique_falha: bool = False, chuva_mm: float = Query(0, ge=0, le=600)):
-    """Boletim do cenário para o gestor, escrito pela IA a partir dos números do motor de regras."""
-    return gerar_boletim(sala_situacao(nivel_m, dique_falha, chuva_mm))
+def api_boletim(
+    nivel_m: float = Query(3.13, ge=0, le=6), dique_falha: bool = False, chuva_mm: float = Query(0, ge=0, le=600), hoje: bool = False
+):
+    """Boletim do cenário para o gestor, escrito pela IA a partir dos números do motor de regras.
+    Com hoje=true, recebe também a situação do dia (vigilância e canais), para não se contradizer."""
+    contexto = None
+    if hoje:
+        h = api_hoje()
+        contexto = {
+            "vigilancia": h["vigilancia"]["estado"],
+            "motivos": h["vigilancia"]["motivos"],
+            "canais_em_atencao": [
+                {"nome": c["nome"], "estado": c["estado"], "transborda_com_mm": c["chuva_limite_mm"]}
+                for c in h["canais"]
+                if c["estado"] != "NORMAL"
+            ],
+        }
+    return gerar_boletim(sala_situacao(nivel_m, dique_falha, chuva_mm), contexto)
 
 
 @app.get("/api/ia")

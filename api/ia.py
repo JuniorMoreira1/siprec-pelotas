@@ -25,7 +25,9 @@ o abrigo, a UBS ou os números recebidos. Não invente telefones, endereços ou 
 Ao falar do nível use exatamente o texto do campo "nivel_texto".
 Responda SOMENTE com JSON no formato:
 {"diagnostico": "no máximo 3 frases, dirigidas ao morador ("sua casa"), explicando por que este endereço tem esse nível, usando os motivos e números recebidos"}
-Não repita o endereço. Não use os códigos CRITICO, ATENCAO ou BAIXO."""
+Não repita o endereço. Não use os códigos CRITICO, ATENCAO ou BAIXO.
+Fale como para um idoso: nada de termos técnicos como "lâmina", "cota" ou "altitude". Diga "altura do
+terreno" e "altura que a água pode chegar". Sobre o dique, use exatamente o sentido de "protecao_do_dique"."""
 
 NIVEL_TEXTO = {"CRITICO": "risco crítico", "ATENCAO": "atenção", "BAIXO": "risco baixo", "SEM_DADO": "sem dado de terreno"}
 _PROIBIDO = re.compile(r"verifi\w* o dique|v[aá] at[eé] o (dique|canal)|entre na [aá]gua", re.I)
@@ -37,6 +39,14 @@ def _validar(dados: dict, ctx: dict) -> dict:
     texto = str(dados["diagnostico"]).strip()
     for cod, rot in NIVEL_TEXTO.items():
         texto = re.sub(rf"\b(n[íi]vel( de alerta)? )?{cod}\b", rot, texto)
+    for de, para in (
+        (r"l[âa]mina (d[e'] ?[áa]gua )?simulada", "altura da água prevista"),
+        (r"l[âa]mina (d[e'] ?[áa]gua )?estimada", "altura da água prevista"),
+        (r"l[âa]mina", "altura da água"),
+        (r"\bcota\b", "altura do terreno"),
+        (r"de altitude", "de altura do terreno"),
+    ):
+        texto = re.sub(de, para, texto, flags=re.I)
     frases = re.split(r"(?<=[.!?])\s+", texto)
     return {**base, "diagnostico": " ".join(frases[:3])}
 
@@ -146,7 +156,14 @@ def texto_padrao(ctx: dict) -> dict:
 
 SISTEMA_BOLETIM = """Você apoia a Defesa Civil de Pelotas (RS). Recebe números JÁ CALCULADOS de um cenário
 de cheia. Escreva em português do Brasil, objetivo, para um gestor. Use apenas os números recebidos,
-sem inventar outros. Responda SOMENTE com JSON:
+sem inventar outros. Seja coerente com o "contexto_do_dia" quando ele vier:
+- O nível de vigilância do dia (NORMAL, OBSERVACAO ou ALERTA) manda no tom. Nunca escreva "sem risco"
+  se o dia estiver em OBSERVACAO ou ALERTA, nem se houver canal em "ATENCAO" ou "TRANSBORDA".
+- Se nenhum domicílio for atingido, as prioridades são PREVENTIVAS (monitorar os canais em atenção,
+  checar drenagem e bueiros nesses locais, acompanhar a régua e a previsão, orientar a população a
+  preparar o plano). Não mande evacuar nem abrir abrigos.
+- Se houver domicílios atingidos, cite os bairros e equipamentos recebidos.
+Responda SOMENTE com JSON:
 {"resumo": "2 frases com a situação geral",
  "prioridades": ["3 ações prioritárias para as próximas 48 horas, no imperativo, citando bairros ou equipamentos recebidos"],
  "sms": "mensagem de alerta à população com até 160 caracteres, sem números de telefone"}"""
@@ -156,7 +173,28 @@ def _milhar(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
 
-def boletim_padrao(s: dict) -> dict:
+def boletim_padrao(s: dict, contexto: dict | None = None) -> dict:
+    canais = [c["nome"] for c in (contexto or {}).get("canais_em_atencao", [])]
+    estado = (contexto or {}).get("vigilancia")
+    if s["domicilios_atingidos"] == 0:
+        lista = ", ".join(canais[:2])
+        prios = []
+        if canais:
+            prios.append(f"Monitorar {lista}, perto do limite de transbordo com a chuva prevista.")
+            prios.append(f"Verificar bueiros e drenagem nas ruas próximas a {lista}.")
+        prios.append("Registrar a leitura da régua do Canal São Gonçalo e acompanhar a previsão do tempo.")
+        prios.append("Orientar a população a preparar o plano da família no Escudo Pelotas.")
+        if estado in ("OBSERVACAO", "ALERTA"):
+            sms = "Defesa Civil Pelotas: chuva forte prevista. Evite áreas alagáveis, prepare o plano da família e acompanhe os avisos oficiais."
+        else:
+            sms = "Defesa Civil Pelotas: sem previsão de cheia. Aproveite para preparar o plano da família e acompanhe os avisos oficiais."
+        return {
+            "resumo": f"{s['cenario']['descricao']}: nenhum domicílio atingido pelas estimativas."
+            + (f" Atenção a {lista}." if canais else ""),
+            "prioridades": prios[:3],
+            "sms": sms[:160],
+            "fonte": "texto-padrao",
+        }
     micros = ", ".join(m["nome"] for m in s["por_microrregiao"][:3]) or "as áreas baixas"
     eqs = ", ".join(e["nome"] for e in s["equipamentos_atingidos"][:2])
     prios = [f"Emitir alerta prioritário para {micros}."]
@@ -177,8 +215,9 @@ def boletim_padrao(s: dict) -> dict:
     }
 
 
-def gerar_boletim(s: dict) -> dict:
+def gerar_boletim(s: dict, contexto: dict | None = None) -> dict:
     resumo_entrada = {
+        "contexto_do_dia": contexto,
         "cenario": s["cenario"]["descricao"],
         "domicilios_atingidos": s["domicilios_atingidos"],
         "domicilios_com_mais_de_50cm": s["domicilios_criticos"],
@@ -214,7 +253,7 @@ def gerar_boletim(s: dict) -> dict:
             r.raise_for_status()
             d = json.loads(r.json()["choices"][0]["message"]["content"])
             if isinstance(d.get("resumo"), str) and isinstance(d.get("prioridades"), list):
-                base = boletim_padrao(s)
+                base = boletim_padrao(s, contexto)
                 out = {
                     "resumo": d["resumo"].strip(),
                     "prioridades": [str(x).strip() for x in d["prioridades"] if str(x).strip()][:3] or base["prioridades"],
@@ -225,4 +264,4 @@ def gerar_boletim(s: dict) -> dict:
                 return out
         except Exception as e:  # noqa: BLE001
             print(f"[ia] falha no boletim: {e}")
-    return boletim_padrao(s)
+    return boletim_padrao(s, contexto)

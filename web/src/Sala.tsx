@@ -139,10 +139,17 @@ function CartaoBoletim({ boletim, gerando }: { boletim: Boletim | null; gerando:
   )
 }
 
+const foraDasMicros = (m: { codigo: string; nome: string }) => m.codigo === '—' || m.nome === 'Sem microrregião'
+
 function Listas({ s, onFocar }: { s: Situacao; onFocar: (lat: number, lon: number, zoom?: number) => void }) {
   const [todos, setTodos] = useState(false)
   const maxMicro = Math.max(1, ...s.por_microrregiao.map((m) => m.domicilios))
-  const bairros = todos ? s.por_microrregiao : s.por_microrregiao.slice(0, 8)
+  // Casas fora das microrregiões mapeadas pela Prefeitura vão para o fim, com nome claro.
+  const ordenados = [
+    ...s.por_microrregiao.filter((m) => !foraDasMicros(m)),
+    ...s.por_microrregiao.filter(foraDasMicros).map((m) => ({ ...m, nome: 'Área rural ou fora das microrregiões' })),
+  ]
+  const bairros = todos ? ordenados : ordenados.slice(0, 8)
   const abrigos = s.abrigos.filter((a) => a.pessoas_estimadas > 0)
   return (
     <>
@@ -392,7 +399,7 @@ export default function Sala({
   const gerarBoletim = () => {
     setGerando(true)
     api
-      .boletim(cenario)
+      .boletim(cenario, ehHoje)
       .then(setBoletim)
       .catch(() => setBoletim(null))
       .finally(() => setGerando(false))

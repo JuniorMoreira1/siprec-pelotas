@@ -169,7 +169,8 @@ export const api = {
   situacao: (c: Cenario) =>
     fetch(`/api/situacao?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}&chuva_mm=${c.chuva_mm}`).then(json<Situacao>),
   clima: () => fetch('/api/clima').then(json<Clima>),
-  boletim: (c: Cenario) => fetch(`/api/boletim?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}&chuva_mm=${c.chuva_mm}`).then(json<Boletim>),
+  boletim: (c: Cenario, hoje = false) =>
+    fetch(`/api/boletim?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}&chuva_mm=${c.chuva_mm}&hoje=${hoje}`).then(json<Boletim>),
   hoje: () => fetch('/api/hoje').then(json<Hoje>),
   registrarNivel: (nivel_m: number) =>
     fetch('/api/hoje/nivel', {

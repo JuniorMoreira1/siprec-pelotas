@@ -3,9 +3,10 @@ import { Printer, Smartphone } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { CircleMarker, MapContainer, Polyline, TileLayer } from 'react-leaflet'
-import type { Diagnostico } from './api'
+import type { Cenario, Diagnostico } from './api'
 import { NIVEL_INFO, api, dec, metros } from './api'
 import { CHAVE_PASSAPORTE } from './Morador'
+import { cenarioDeHoje } from './Simulador'
 
 const TELEFONES = [
   ['Defesa Civil', '199'],
@@ -29,9 +30,13 @@ export default function Passaporte() {
   // Com ?cod= e internet, atualiza o passaporte; sem internet, mantém o que está salvo.
   useEffect(() => {
     if (!cod) return
-    const cen = { nivel_m: Number(params.get('nivel') ?? 3.13), dique_falha: params.get('dique') === 'falha', chuva_mm: Number(params.get('chuva') ?? 130) }
-    api
-      .diagnostico({ cod_unico: Number(cod) }, cen)
+    // Sem cenário no link, o passaporte usa a previsão real de hoje.
+    const temCenario = params.get('nivel') !== null || params.get('chuva') !== null
+    const cenario: Promise<Cenario> = temCenario
+      ? Promise.resolve({ nivel_m: Number(params.get('nivel') ?? 0), dique_falha: params.get('dique') === 'falha', chuva_mm: Number(params.get('chuva') ?? 0) })
+      : api.hoje().then(cenarioDeHoje).catch(() => ({ nivel_m: 0, dique_falha: false, chuva_mm: 0 }))
+    cenario
+      .then((cen) => api.diagnostico({ cod_unico: Number(cod) }, cen))
       .then((d) => {
         const novo = { ...d, gerado_em: new Date().toISOString() }
         localStorage.setItem(CHAVE_PASSAPORTE, JSON.stringify(novo))
@@ -144,7 +149,7 @@ export default function Passaporte() {
         </div>
 
         <div className="border-t border-slate-200 px-5 py-2 text-[10px] text-slate-500">
-          Gerado em {new Date(p.gerado_em).toLocaleString('pt-BR')}. Siga sempre os avisos oficiais da Defesa Civil (SMS 40199). Abrigo indicado por estar em terreno
+          Gerado em {new Date(p.gerado_em).toLocaleString('pt-BR')}. Siga sempre os avisos oficiais da Defesa Civil. Abrigo indicado por estar em terreno
           seguro; confirme a abertura com a Defesa Civil. Dados: IBGE Censo 2022, MDT Prefeitura de Pelotas (2015), Decreto 7.072/2025.
         </div>
       </div>
