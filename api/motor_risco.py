@@ -223,8 +223,10 @@ def situacao(
     m = lam.notna().any(axis=1)
     lamina = lam.max(axis=1)
     criticos = int((lamina >= LAMINA_CRITICA_M).sum())
-    por_arroio = int(lam["arroio"].notna().sum())
-    por_canal = int(lam["canal"].notna().sum())
+    a, c = lam["arroio"].notna(), lam["canal"].notna()
+    por_arroio = int(a.sum())
+    por_canal = int(c.sum())
+    so_canal, so_arroio, pelos_dois = int((c & ~a).sum()), int((a & ~c).sum()), int((a & c).sum())
     dependem_dique = int(((df["cota"] < cenario.nivel_m) & (df["dentro_dique"] == True)).fillna(False).sum())  # noqa: E712
     total = int(m.sum())
 
@@ -302,6 +304,9 @@ def situacao(
         "domicilios_atingidos": total,
         "atingidos_pelo_canal": por_canal,
         "atingidos_pelos_arroios": por_arroio,
+        "atingidos_so_canal": so_canal,
+        "atingidos_so_arroios": so_arroio,
+        "atingidos_pelos_dois": pelos_dois,
         "subida_arroios_m": round(subida_arroio(cenario.chuva_mm), 2),
         "domicilios_criticos": criticos,
         "pessoas_estimadas": int(round(total * MORADORES_POR_DOMICILIO)),

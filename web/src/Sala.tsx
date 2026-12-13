@@ -71,15 +71,17 @@ function Resultado({ s, titulo }: { s: Situacao; titulo: string }) {
             <div className="text-lg">
               atingidas · cerca de <b>{num(s.pessoas_estimadas)}</b> pessoas
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-              <div className="rounded-lg bg-white/15 px-3 py-2">
-                <div className="opacity-90">pela cheia do canal</div>
-                <div className="text-xl font-bold tabular-nums">{num(s.atingidos_pelo_canal)}</div>
-              </div>
-              <div className="rounded-lg bg-white/15 px-3 py-2">
-                <div className="opacity-90">pelos arroios (chuva)</div>
-                <div className="text-xl font-bold tabular-nums">{num(s.atingidos_pelos_arroios)}</div>
-              </div>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+              {[
+                ['só pela cheia do canal', s.atingidos_so_canal],
+                ['só pelos arroios (chuva)', s.atingidos_so_arroios],
+                ['pelos dois', s.atingidos_pelos_dois],
+              ].map(([r, v]) => (
+                <div key={r as string} className="rounded-lg bg-white/15 px-3 py-2">
+                  <div className="opacity-90 leading-tight">{r}</div>
+                  <div className="text-xl font-bold tabular-nums">{num(v as number)}</div>
+                </div>
+              ))}
             </div>
           </>
         )}

@@ -359,6 +359,7 @@ def api_hoje():
     vazao = hoje.vazao_guaiba()
     arroio = hoje.vazao_arroio()
     nivel = hoje.nivel_registrado()
+    canais = previsao_canais(chuva_max_3dias(c))
     return {
         "nivel_canal": nivel,
         "vazao_guaiba": vazao,
@@ -368,8 +369,8 @@ def api_hoje():
         "chuva_atualizada_em": c["atualizado_em"] if c else None,
         "dias_vento_sul": c["dias_vento_sul"] if c else None,
         "chuva_3d_mm": round(chuva_max_3dias(c)),
-        "canais": previsao_canais(chuva_max_3dias(c)),
-        "vigilancia": hoje.vigilancia(vazao, c["chuva_7d_mm"] if c else None, nivel, arroio, c["dias"] if c else None),
+        "canais": canais,
+        "vigilancia": hoje.vigilancia(vazao, c["chuva_7d_mm"] if c else None, nivel, arroio, c["dias"] if c else None, canais),
     }
 
 

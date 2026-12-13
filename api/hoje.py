@@ -152,7 +152,7 @@ def vazao_guaiba() -> dict | None:
     return dados
 
 
-def vigilancia(vazao: dict | None, chuva_7d_mm: float | None, nivel: dict | None, arroio: dict | None = None, dias: list | None = None) -> dict:
+def vigilancia(vazao: dict | None, chuva_7d_mm: float | None, nivel: dict | None, arroio: dict | None = None, dias: list | None = None, canais: list | None = None) -> dict:
     """Combina os sinais em um nível de vigilância. Regra simples e explícita, ajustável pela Defesa Civil."""
     motivos = []
     pontos = 0
@@ -195,6 +195,13 @@ def vigilancia(vazao: dict | None, chuva_7d_mm: float | None, nivel: dict | None
         elif n >= 1.5:
             pontos += 1
             motivos.append(f"Canal São Gonçalo medido a {str(n).replace('.', ',')} m.")
+    transb = [c for c in (canais or []) if c.get("estado") == "TRANSBORDA"]
+    if transb:
+        pontos += 3  # canal da cidade com previsão de transbordar: alerta direto
+        nomes = [c["nome"] if c["nome"][0] != "O" else c["nome"].lower() for c in transb]
+        lista = nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1]
+        verbo = "pode" if len(nomes) == 1 else "podem"
+        motivos.insert(0, f"{lista[0].upper() + lista[1:]} {verbo} transbordar com a chuva prevista.")
     estado = "ALERTA" if pontos >= 3 else "OBSERVACAO" if pontos >= 1 else "NORMAL"
     texto = {
         "NORMAL": "Sem sinal de cheia nos próximos dias. Bom momento para preparar o plano da família.",

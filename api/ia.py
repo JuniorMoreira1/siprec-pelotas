@@ -170,7 +170,7 @@ sem inventar outros. Seja coerente com o "contexto_do_dia" quando ele vier:
   preparar o plano). Não mande evacuar nem abrir abrigos.
 - Se houver domicílios atingidos, cite os bairros e equipamentos recebidos.
 - Todos os números de domicílios e pessoas são PREVISÕES do modelo, não fatos. Escreva "podem ser
-  atingidas", "risco de alagamento"; nunca "inundadas", "alagadas" ou "já inundados". No SMS, não
+  atingidas", "risco de alagamento"; nunca "inundadas", "alagadas", "já inundados", "em transbordamento" ou "transbordando" (use "podem transbordar"). No SMS, não
   cite número de casas.
 - A "régua" mede o NÍVEL DO CANAL SÃO GONÇALO (não mede chuva). Escreva o nível de vigilância em
   letras minúsculas ("em observação", "em alerta"), nunca como código.
@@ -196,6 +196,9 @@ def _limpar_boletim(v):
     v = re.sub(r"\bj[áa] (inundad|alagad)\w*", "que podem ser atingidos", v, flags=re.I)
     v = re.sub(r"\b(domic[íi]lios|casas|im[óo]veis) (inundad|alagad)\w*", r"\1 que podem ser atingidas", v, flags=re.I)
     v = re.sub(r"\b(inundad|alagad)(o|a)s\b", "que podem ser atingidas", v, flags=re.I)
+    v = re.sub(r"\b(est[ãa]o|est[áa]) (em )?transbordamento", lambda m: "podem transbordar" if m.group(1).lower().startswith("est\u00e3") or m.group(1).lower()=="estao" else "pode transbordar", v, flags=re.I)
+    v = re.sub(r"\bem transbordamento\b", "com risco de transbordar", v, flags=re.I)
+    v = re.sub(r"\b(est[ãa]o|est[áa]) transbordando\b", lambda m: "podem transbordar" if m.group(1).lower() in ("estão", "estao") else "pode transbordar", v, flags=re.I)
     return v
 
 

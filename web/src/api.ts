@@ -85,6 +85,9 @@ export interface Situacao {
   domicilios_atingidos: number
   atingidos_pelo_canal: number
   atingidos_pelos_arroios: number
+  atingidos_so_canal: number
+  atingidos_so_arroios: number
+  atingidos_pelos_dois: number
   subida_arroios_m: number
   domicilios_criticos: number
   pessoas_estimadas: number
