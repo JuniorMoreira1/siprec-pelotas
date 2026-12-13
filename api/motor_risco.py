@@ -1,0 +1,225 @@
+"""Motor de risco por regras: auditável, determinístico e sem IA.
+
+Modelo de inundação "banheira" sobre o MDT 50 cm (2015): um domicílio é atingido quando a
+cota do terreno fica abaixo do nível do canal informado no cenário e ele não está protegido
+pelo dique (ou o dique falha). É uma simplificação: não considera vento, chuva local,
+drenagem nem o tempo de propagação. A IA nunca altera o resultado deste módulo.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+MARGEM_ATENCAO_M = 0.5   # até 50 cm acima do nível ainda é "atenção"
+LAMINA_CRITICA_M = 0.5   # mais de 50 cm de água estimada é "crítico"
+MORADORES_POR_DOMICILIO = 2.6  # estimativa (média aproximada para Pelotas); ajustável
+TAXA_ABRIGO_PUBLICO = 0.34      # 2024: ~683 em abrigos de ~2.000 fora de casa (12-13/05)
+
+TIPOS_HISTORICO_LOCAL = {"retorno_esgoto", "banhado", "drenagem"}
+
+TEXTO_TIPO_2024 = {
+    "avanco_agua": "avanço da lagoa/canal",
+    "retorno_esgoto": "retorno de esgoto pela tubulação",
+    "banhado": "água pelo banhado atrás das casas",
+    "drenagem": "chuva e drenagem insuficiente",
+    "relato_morador": "relato de morador com fotos",
+    "mapeamento": "mapeamento de campo",
+}
+
+
+@dataclass(frozen=True)
+class Cenario:
+    nivel_m: float = 3.13      # nível do Canal São Gonçalo (pico de maio/2024)
+    dique_falha: bool = False
+
+    def descricao(self) -> str:
+        d = "com falha no dique" if self.dique_falha else "com o dique funcionando"
+        return f"Canal São Gonçalo a {self.nivel_m:.2f} m, {d}"
+
+
+def _protegido(dentro_dique, cenario: Cenario):
+    return (dentro_dique == True) & (not cenario.dique_falha)  # noqa: E712
+
+
+def avaliar(dom: dict, cenario: Cenario) -> dict:
+    """Classifica um domicílio. Retorna nível, motivos (texto) e métricas."""
+    cota = dom.get("cota")
+    dentro = dom.get("dentro_dique")
+    tipo = dom.get("tipo_2024")
+    motivos: list[str] = []
+    lamina = None
+
+    if cota is None or (isinstance(cota, float) and np.isnan(cota)):
+        nivel = "SEM_DADO"
+        motivos.append("O endereço fica fora da área coberta pelo modelo de terreno (zona rural).")
+    else:
+        lamina = round(cenario.nivel_m - cota, 2)
+        protegido = dentro is True and not cenario.dique_falha
+        if lamina > 0 and not protegido:
+            nivel = "CRITICO" if lamina >= LAMINA_CRITICA_M else "ATENCAO"
+            motivos.append(
+                f"O terreno está a {cota:.2f} m, abaixo do nível simulado de {cenario.nivel_m:.2f} m "
+                f"(lâmina estimada de {lamina:.2f} m)."
+            )
+            if dentro is True:
+                motivos.append("A área fica dentro do dique, e o cenário considera falha no dique.")
+        elif lamina > 0 and protegido:
+            nivel = "ATENCAO"
+            motivos.append(
+                f"O terreno está a {cota:.2f} m, abaixo do nível simulado, mas protegido pelo dique. "
+                "Se o dique falhar, a lâmina estimada seria de "
+                f"{lamina:.2f} m."
+            )
+        elif lamina > -MARGEM_ATENCAO_M:
+            nivel = "ATENCAO"
+            motivos.append(f"O terreno está a {cota:.2f} m, menos de 50 cm acima do nível simulado.")
+        else:
+            nivel = "BAIXO"
+            motivos.append(f"O terreno está a {cota:.2f} m, acima do nível simulado de {cenario.nivel_m:.2f} m.")
+
+    if tipo:
+        motivos.append(f"Em 2024 a área foi atingida por {TEXTO_TIPO_2024.get(tipo, tipo)}.")
+        if tipo in TIPOS_HISTORICO_LOCAL and nivel == "BAIXO" and cenario.nivel_m >= 2.0:
+            nivel = "ATENCAO"
+            motivos.append("Esse tipo de alagamento acontece mesmo sem a água chegar pela rua.")
+        if tipo == "avanco_agua" and nivel in ("BAIXO", "ATENCAO") and cenario.nivel_m >= 3.0:
+            nivel = "CRITICO" if nivel == "ATENCAO" else "ATENCAO"
+    if dom.get("risco_0705") == "Evacuação Imediata":
+        motivos.append("Está na área de evacuação imediata do mapa de risco de 07/05/2024.")
+    if (dom.get("precisao") or 1) >= 3:
+        motivos.append("A coordenada do IBGE para este endereço é aproximada (face de quadra ou setor).")
+
+    return {"nivel_alerta": nivel, "motivos": motivos, "lamina_estimada_m": lamina}
+
+
+def atingidos(df: pd.DataFrame, cenario: Cenario) -> pd.Series:
+    """Máscara vetorizada dos domicílios atingidos pela água no cenário."""
+    abaixo = df["cota"] < cenario.nivel_m
+    protegido = (df["dentro_dique"] == True) & (not cenario.dique_falha)  # noqa: E712
+    return (abaixo & ~protegido).fillna(False)
+
+
+CAPACIDADE_POR_VAGA = 0.5   # pernoite: metade das vagas escolares (sala de aula vira dormitório)
+CAPACIDADE_PADRAO = 150     # escola sem número de vagas no cadastro
+
+
+def capacidade(e: dict) -> int:
+    return int(e["vagas"] * CAPACIDADE_POR_VAGA) if e.get("vagas") else CAPACIDADE_PADRAO
+
+
+def alocar_abrigos(
+    mascara: np.ndarray, viz_idx: np.ndarray, viz_dist: np.ndarray, abrigos: list[dict]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Distribui os domicílios atingidos entre abrigos seguros respeitando a capacidade.
+
+    Guloso por distância: quem está mais perto de um abrigo é atendido primeiro; quando o
+    abrigo lota, o domicílio vai para o próximo abrigo seguro com vaga (até 10 opções).
+    Retorna (índice do abrigo, distância em metros) por domicílio; -1 fora do cenário.
+    """
+    pessoas = MORADORES_POR_DOMICILIO * TAXA_ABRIGO_PUBLICO
+    livre = np.array([capacidade(a) for a in abrigos], dtype=float)
+    destino = np.full(len(mascara), -1, dtype=int)
+    dist = np.zeros(len(mascara), dtype=float)
+    idx = np.where(mascara)[0]
+    for i in idx[np.argsort(viz_dist[idx, 0])]:
+        for j in range(viz_idx.shape[1]):
+            s = viz_idx[i, j]
+            if livre[s] >= pessoas:
+                livre[s] -= pessoas
+                destino[i], dist[i] = s, viz_dist[i, j]
+                break
+        else:  # todos os 10 abrigos mais próximos lotados: fica no mais próximo (superlotação)
+            destino[i], dist[i] = viz_idx[i, 0], viz_dist[i, 0]
+    return destino, dist
+
+
+def situacao(
+    df: pd.DataFrame,
+    equipamentos: list[dict],
+    cenario: Cenario,
+    abrigos: list[dict] | None = None,
+    destino: np.ndarray | None = None,
+) -> dict:
+    """Painel da Sala de Situação para um cenário."""
+    m = atingidos(df, cenario)
+    lamina = (cenario.nivel_m - df["cota"]).where(m)
+    criticos = int((lamina >= LAMINA_CRITICA_M).sum())
+    dependem_dique = int(((df["cota"] < cenario.nivel_m) & (df["dentro_dique"] == True)).fillna(False).sum())  # noqa: E712
+    total = int(m.sum())
+
+    por_micro = (
+        df[m].groupby(["micro", "micro_nome"], dropna=False).size().sort_values(ascending=False).head(15)
+    )
+    micro_lista = [
+        {
+            "codigo": "—" if pd.isna(c) else c,
+            "nome": "Sem microrregião" if pd.isna(n) or not n else n,
+            "domicilios": int(v),
+        }
+        for (c, n), v in por_micro.items()
+    ]
+
+    eq_atingidos = []
+    for e in equipamentos:
+        cota = e.get("cota_terreno")
+        if cota is None:
+            continue
+        protegido = e.get("dentro_dique") is True and not cenario.dique_falha
+        if cota < cenario.nivel_m and not protegido:
+            eq_atingidos.append({**e, "lamina_estimada_m": round(cenario.nivel_m - cota, 2)})
+
+    # Demanda por abrigo: alocação com capacidade (ou mais próximo, se não houver alocação).
+    if abrigos is not None and destino is not None:
+        ids = np.array([a["id"] for a in abrigos])
+        sel = destino[m.to_numpy()]
+        demanda = pd.Series(ids[sel[sel >= 0]]).value_counts()
+    else:
+        demanda = df[m].groupby("abrigo_id").size()
+    eq_por_id = {e["id"]: e for e in equipamentos}
+    lista_abrigos = []
+    for aid, n in demanda.sort_values(ascending=False).items():
+        e = eq_por_id.get(aid, {})
+        pessoas = n * MORADORES_POR_DOMICILIO * TAXA_ABRIGO_PUBLICO
+        cap = capacidade(e) if e else None
+        lista_abrigos.append(
+            {
+                "id": aid,
+                "nome": e.get("nome"),
+                "tipo": e.get("tipo"),
+                "endereco": e.get("endereco"),
+                "lat": e.get("lat"),
+                "lon": e.get("lon"),
+                "domicilios": int(n),
+                "pessoas_estimadas": int(round(pessoas)),
+                "capacidade_estimada": cap,
+                "vagas_escolares": e.get("vagas"),
+                "ocupacao": round(pessoas / cap, 2) if cap else None,
+            }
+        )
+    abrigos = lista_abrigos
+    deficit = int(sum(max(0, a["pessoas_estimadas"] - (a["capacidade_estimada"] or 0)) for a in abrigos))
+    superlotados = sum(1 for a in abrigos if (a["ocupacao"] or 0) > 1)
+
+    return {
+        "cenario": {"nivel_m": cenario.nivel_m, "dique_falha": cenario.dique_falha, "descricao": cenario.descricao()},
+        "domicilios_atingidos": total,
+        "domicilios_criticos": criticos,
+        "pessoas_estimadas": int(round(total * MORADORES_POR_DOMICILIO)),
+        "pessoas_em_abrigo_publico": int(round(total * MORADORES_POR_DOMICILIO * TAXA_ABRIGO_PUBLICO)),
+        "domicilios_que_dependem_do_dique": dependem_dique if not cenario.dique_falha else 0,
+        "por_microrregiao": micro_lista,
+        "equipamentos_atingidos": eq_atingidos,
+        "abrigos": abrigos,
+        "abrigos_superlotados": superlotados,
+        "pessoas_sem_vaga": deficit,
+        "premissas": {
+            "moradores_por_domicilio": MORADORES_POR_DOMICILIO,
+            "taxa_abrigo_publico": TAXA_ABRIGO_PUBLICO,
+            "capacidade_por_vaga_escolar": CAPACIDADE_POR_VAGA,
+            "capacidade_padrao_sem_cadastro": CAPACIDADE_PADRAO,
+            "alocacao": "Gulosa por distância com limite de capacidade (10 abrigos seguros mais próximos).",
+            "modelo": "Banheira sobre MDT 50 cm (2015): cota do terreno < nível do canal, respeitando o dique.",
+        },
+    }

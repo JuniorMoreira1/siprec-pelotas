@@ -1,0 +1,115 @@
+"""Camada de IA: transforma o diagnóstico (já decidido pelo motor de regras) em orientação
+clara e em um checklist adaptado ao histórico do local.
+
+Provedores compatíveis com a API OpenAI, todos com modelos abertos (Llama):
+  - Groq   (GROQ_API_KEY)            -> demo rápida
+  - Ollama (OLLAMA_URL, ex. http://localhost:11434) -> roda 100% local, sem nuvem
+Sem provedor disponível, usa texto padrão (o sistema nunca fica sem resposta).
+A IA NÃO decide nível de alerta, abrigo nem UBS: isso vem do motor de regras.
+"""
+from __future__ import annotations
+
+import json
+import os
+
+import httpx
+
+TIMEOUT_S = 20
+
+SISTEMA = """Você é o assistente de preparação da Defesa Civil de Pelotas (RS).
+Escreva em português do Brasil, frases curtas, linguagem simples, tom calmo e direto.
+Você recebe um diagnóstico JÁ DECIDIDO por regras técnicas. Nunca mude o nível de alerta,
+o abrigo, a UBS ou os números recebidos. Não invente telefones, endereços ou ruas.
+Responda SOMENTE com JSON no formato:
+{"diagnostico": "2 a 3 frases explicando o risco deste endereço",
+ "checklist": ["4 a 6 ações concretas para fazer ANTES de faltar luz e internet"],
+ "mensagem_curta": "1 frase de até 160 caracteres para SMS/WhatsApp"}
+Adapte o checklist ao histórico do local (ex.: retorno de esgoto -> vedar ralos e vasos;
+banhado atrás da casa -> proteger os fundos; dique -> acompanhar avisos oficiais)."""
+
+
+def _provedor() -> tuple[str, str, dict] | None:
+    if os.getenv("GROQ_API_KEY"):
+        return (
+            "https://api.groq.com/openai/v1/chat/completions",
+            os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+            {"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"},
+        )
+    if os.getenv("OLLAMA_URL"):
+        return (
+            os.environ["OLLAMA_URL"].rstrip("/") + "/v1/chat/completions",
+            os.getenv("OLLAMA_MODEL", "llama3.2:3b"),
+            {},
+        )
+    return None
+
+
+def nome_provedor() -> str:
+    p = _provedor()
+    if not p:
+        return "texto-padrao"
+    return "groq" if "groq" in p[0] else "ollama"
+
+
+def gerar_orientacao(contexto: dict) -> dict:
+    p = _provedor()
+    if p:
+        url, modelo, headers = p
+        try:
+            r = httpx.post(
+                url,
+                headers=headers,
+                timeout=TIMEOUT_S,
+                json={
+                    "model": modelo,
+                    "temperature": 0.2,
+                    "response_format": {"type": "json_object"},
+                    "messages": [
+                        {"role": "system", "content": SISTEMA},
+                        {"role": "user", "content": json.dumps(contexto, ensure_ascii=False)},
+                    ],
+                },
+            )
+            r.raise_for_status()
+            dados = json.loads(r.json()["choices"][0]["message"]["content"])
+            if isinstance(dados.get("checklist"), list) and dados.get("diagnostico"):
+                dados["checklist"] = [str(x) for x in dados["checklist"]][:6]
+                dados["fonte"] = f"ia:{nome_provedor()}:{modelo}"
+                return dados
+        except Exception as e:  # noqa: BLE001 - qualquer falha cai no texto padrão
+            print(f"[ia] falha no provedor: {e}")
+    return texto_padrao(contexto)
+
+
+def texto_padrao(ctx: dict) -> dict:
+    nivel = ctx["nivel_alerta"]
+    tipo = ctx.get("historico_2024_tipo")
+    checklist = [
+        "Separe documentos, remédios de uso contínuo e carregadores em uma bolsa à prova d'água.",
+        "Carregue o celular e uma bateria externa enquanto houver energia.",
+        "Salve este passaporte no celular e imprima uma cópia.",
+    ]
+    if nivel in ("CRITICO", "ATENCAO"):
+        checklist.insert(0, "Eleve móveis, eletrodomésticos e alimentos a pelo menos 1 metro do chão.")
+        checklist.append("Combine com a família o ponto de encontro e o caminho até o abrigo indicado.")
+    if tipo == "retorno_esgoto":
+        checklist.insert(1, "Vede ralos e o vaso sanitário com saco de areia ou tampão: em 2024 a água voltou pela tubulação.")
+    elif tipo == "banhado":
+        checklist.insert(1, "Proteja os fundos da casa: em 2024 a água chegou pelo banhado atrás das residências.")
+    if nivel == "CRITICO":
+        checklist.append("Desligue o disjuntor geral antes de sair e siga para o abrigo ao primeiro aviso oficial.")
+
+    textos = {
+        "CRITICO": "Este endereço tem alto risco de ser atingido pela água neste cenário.",
+        "ATENCAO": "Este endereço exige atenção neste cenário: prepare-se para sair se houver aviso.",
+        "BAIXO": "Neste cenário, a água não deve chegar a este endereço, mas acompanhe os avisos.",
+        "SEM_DADO": "Não há dado de terreno para este endereço. Siga os avisos da Defesa Civil.",
+    }
+    diag = textos[nivel] + " " + " ".join(ctx.get("motivos", [])[:2])
+    abrigo = (ctx.get("abrigo") or {}).get("nome", "o abrigo indicado")
+    return {
+        "diagnostico": diag.strip(),
+        "checklist": checklist[:6],
+        "mensagem_curta": f"Defesa Civil Pelotas: risco {nivel.lower()} no seu endereço. Abrigo seguro: {abrigo}."[:160],
+        "fonte": "texto-padrao",
+    }

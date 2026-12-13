@@ -1,0 +1,271 @@
+"""API do Escudo Pelotas (FastAPI)."""
+from __future__ import annotations
+
+import json
+import re
+import time
+import unicodedata
+from functools import lru_cache
+from pathlib import Path
+
+import httpx
+import numpy as np
+import pandas as pd
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from scipy.spatial import cKDTree
+
+from ia import gerar_orientacao, nome_provedor
+from motor_risco import Cenario, alocar_abrigos, atingidos, avaliar, situacao
+
+RAIZ = Path(__file__).resolve().parents[1]
+load_dotenv(RAIZ / ".env")
+DADOS = RAIZ / "dados" / "processado"
+WEB = RAIZ / "web" / "dist"
+
+app = FastAPI(title="Escudo Pelotas API", version="1.0.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+def _norm(txt: str) -> str:
+    txt = unicodedata.normalize("NFKD", str(txt)).encode("ascii", "ignore").decode().upper()
+    return re.sub(r"[^A-Z0-9 ]+", " ", re.sub(r"\s+", " ", txt)).strip()
+
+
+class Base:
+    def __init__(self) -> None:
+        self.df = pd.read_parquet(DADOS / "domicilios.parquet")
+        self.df["dentro_dique"] = self.df["dentro_dique"].astype(object).where(self.df["dentro_dique"].notna(), None)
+        self.equipamentos: list[dict] = json.loads((DADOS / "equipamentos.json").read_text(encoding="utf-8"))
+        self.eq_por_id = {e["id"]: e for e in self.equipamentos}
+        self.resumo = json.loads((DADOS / "resumo.json").read_text(encoding="utf-8"))
+        lat0 = np.deg2rad(-31.75)
+        self._escala = np.array([np.cos(lat0) * 111_320, 110_540])
+        self.arvore = cKDTree(self.df[["lon", "lat"]].to_numpy() * self._escala)
+        busca = (self.df["endereco"] + " " + self.df["localidade"].fillna("")).map(_norm)
+        self.df["_busca"] = busca
+        self.df["_num"] = self.df["endereco"].str.extract(r",\s*(\d+)$")[0]
+        # Abrigos seguros (escolas em terreno seguro) e os 10 mais próximos de cada domicílio.
+        self.abrigos = [e for e in self.equipamentos if e["seguro"] and e["tipo"].startswith("escola")]
+        arv = cKDTree(np.array([[a["lon"], a["lat"]] for a in self.abrigos]) * self._escala)
+        dist, idx = arv.query(self.df[["lon", "lat"]].to_numpy() * self._escala, k=10)
+        self.viz_idx, self.viz_dist = idx, dist
+        self._alocacoes: dict = {}
+
+    def alocacao(self, cen: Cenario) -> tuple[np.ndarray, np.ndarray]:
+        chave = (round(cen.nivel_m, 2), cen.dique_falha)
+        if chave not in self._alocacoes:
+            m = atingidos(self.df, cen).to_numpy()
+            self._alocacoes[chave] = alocar_abrigos(m, self.viz_idx, self.viz_dist, self.abrigos)
+            if len(self._alocacoes) > 64:
+                self._alocacoes.pop(next(iter(self._alocacoes)))
+        return self._alocacoes[chave]
+
+    def perto(self, lat: float, lon: float) -> tuple[int, float]:
+        d, i = self.arvore.query(np.array([lon, lat]) * self._escala)
+        return int(i), float(d)
+
+
+@lru_cache(maxsize=1)
+def base() -> Base:
+    return Base()
+
+
+def _registro(i: int) -> dict:
+    r = base().df.iloc[i]
+    out = {}
+    for k, v in r.items():
+        if k.startswith("_"):
+            continue
+        if isinstance(v, np.generic):
+            v = v.item()
+        if v is pd.NA or (isinstance(v, float) and np.isnan(v)):
+            v = None
+        if k == "cota" and v is not None:
+            v = round(float(v), 2)
+        out[k] = v
+    out["cod_unico"] = int(out["cod_unico"]) if out.get("cod_unico") is not None else None
+    for k in ("abrigo_dist_m", "ubs_dist_m", "precisao"):
+        if out.get(k) is not None:
+            out[k] = int(out[k])
+    return out
+
+
+# ------------------------------------------------------------------ rotas
+
+@app.get("/api/saude")
+def saude():
+    b = base()
+    return {"ok": True, "domicilios": len(b.df), "ia": nome_provedor()}
+
+
+@app.get("/api/resumo")
+def resumo():
+    return base().resumo
+
+
+@app.get("/api/equipamentos")
+def equipamentos():
+    return base().equipamentos
+
+
+@app.get("/api/busca")
+def busca(q: str = Query(..., min_length=3), limite: int = 8):
+    b = base()
+    termos = _norm(q).split()
+    if not termos:
+        return []
+    numero = next((t for t in termos if t.isdigit()), None)
+    palavras = [t for t in termos if not t.isdigit()]
+    m = pd.Series(True, index=b.df.index)
+    for p in palavras:
+        m &= b.df["_busca"].str.contains(rf"\b{re.escape(p)}", regex=True)
+    cand = b.df[m]
+    if numero:
+        exato = cand[cand["_num"] == numero]
+        cand = exato if len(exato) else cand
+    cand = cand.drop_duplicates(["endereco", "localidade"]).head(limite)
+    return [
+        {"cod_unico": int(r.cod_unico), "endereco": r.endereco, "localidade": r.localidade, "lat": r.lat, "lon": r.lon}
+        for r in cand.itertuples()
+    ]
+
+
+@app.get("/api/ponto")
+def ponto(lat: float, lon: float):
+    i, dist = base().perto(lat, lon)
+    if dist > 300:
+        raise HTTPException(404, "Nenhum domicílio do Censo 2022 a menos de 300 m deste ponto.")
+    r = _registro(i)
+    r["distancia_clique_m"] = round(dist)
+    return r
+
+
+class PedidoDiagnostico(BaseModel):
+    cod_unico: int | None = None
+    lat: float | None = None
+    lon: float | None = None
+    nivel_m: float = Field(3.13, ge=0.5, le=6.0)
+    dique_falha: bool = False
+    usar_ia: bool = True
+
+
+@app.post("/api/diagnostico")
+def diagnostico(p: PedidoDiagnostico):
+    b = base()
+    if p.cod_unico is not None:
+        idx = b.df.index[b.df["cod_unico"] == p.cod_unico]
+        if not len(idx):
+            raise HTTPException(404, "Endereço não encontrado.")
+        i = int(idx[0])
+    elif p.lat is not None and p.lon is not None:
+        i, dist = b.perto(p.lat, p.lon)
+        if dist > 300:
+            raise HTTPException(404, "Nenhum domicílio a menos de 300 m deste ponto.")
+    else:
+        raise HTTPException(422, "Informe cod_unico ou lat/lon.")
+
+    dom = _registro(i)
+    cen = Cenario(nivel_m=p.nivel_m, dique_falha=p.dique_falha)
+    av = avaliar(dom, cen)
+    abrigo = b.eq_por_id.get(dom.get("abrigo_id"))
+    destino, dist = b.alocacao(cen)
+    if destino[i] >= 0:  # domicílio atingido: usa o abrigo alocado com capacidade no cenário
+        abrigo = b.abrigos[destino[i]]
+        dom["abrigo_id"], dom["abrigo_dist_m"] = abrigo["id"], int(round(dist[i]))
+    ubs = b.eq_por_id.get(dom.get("ubs_id"))
+
+    contexto = {
+        "endereco": f"{dom['endereco']} - {dom.get('localidade') or ''}",
+        "cenario": cen.descricao(),
+        "nivel_alerta": av["nivel_alerta"],
+        "motivos": av["motivos"],
+        "cota_terreno_m": dom.get("cota"),
+        "dentro_do_dique": dom.get("dentro_dique"),
+        "faixa_decreto_7072": dom.get("faixa_decreto"),
+        "historico_2024_tipo": dom.get("tipo_2024"),
+        "historico_2024_area": dom.get("alagado_2024"),
+        "abrigo": {"nome": abrigo["nome"], "endereco": abrigo["endereco"], "distancia_m": dom.get("abrigo_dist_m")} if abrigo else None,
+        "ubs": {"nome": ubs["nome"], "endereco": ubs["endereco"], "distancia_m": dom.get("ubs_dist_m")} if ubs else None,
+    }
+    orientacao = gerar_orientacao(contexto) if p.usar_ia else None
+    if orientacao is None:
+        from ia import texto_padrao
+
+        orientacao = texto_padrao(contexto)
+
+    return {
+        "domicilio": dom,
+        "cenario": {"nivel_m": cen.nivel_m, "dique_falha": cen.dique_falha, "descricao": cen.descricao()},
+        **av,
+        "abrigo": abrigo,
+        "ubs": ubs,
+        "orientacao": orientacao,
+        "aviso": "Abrigos indicados são equipamentos em terreno seguro; a lista oficial deve ser validada pela Defesa Civil.",
+    }
+
+
+@app.get("/api/situacao")
+def sala_situacao(nivel_m: float = Query(3.13, ge=0.5, le=6.0), dique_falha: bool = False):
+    b = base()
+    cen = Cenario(nivel_m=nivel_m, dique_falha=dique_falha)
+    destino, _ = b.alocacao(cen)
+    return situacao(b.df, b.equipamentos, cen, b.abrigos, destino)
+
+
+_clima_cache: dict = {}
+
+
+@app.get("/api/clima")
+def clima():
+    """Previsão Open-Meteo (gratuita, sem chave) para Pelotas: chuva e vento dos próximos 7 dias."""
+    if _clima_cache.get("t", 0) > time.time() - 1800:
+        return _clima_cache["dados"]
+    try:
+        r = httpx.get(
+            "https://api.open-meteo.com/v1/forecast",
+            params={
+                "latitude": -31.77, "longitude": -52.34, "timezone": "America/Sao_Paulo", "forecast_days": 7,
+                "daily": "precipitation_sum,wind_speed_10m_max,wind_direction_10m_dominant",
+            },
+            timeout=10,
+        )
+        r.raise_for_status()
+        d = r.json()["daily"]
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(503, f"Previsão indisponível: {e}") from e
+
+    dias = []
+    for data, chuva, vento, direcao in zip(
+        d["time"], d["precipitation_sum"], d["wind_speed_10m_max"], d["wind_direction_10m_dominant"]
+    ):
+        sul = direcao is not None and (direcao >= 135 and direcao <= 225)
+        dias.append({"data": data, "chuva_mm": chuva, "vento_kmh": vento, "direcao_graus": direcao, "vento_sul": sul})
+    total = round(sum(x["chuva_mm"] or 0 for x in dias), 1)
+    sinal = "ALTO" if total >= 150 else "MODERADO" if total >= 60 else "NORMAL"
+    dados = {
+        "fonte": "Open-Meteo",
+        "chuva_7d_mm": total,
+        "dias_vento_sul": sum(x["vento_sul"] for x in dias),
+        "sinal": sinal,
+        "dias": dias,
+        "observacao": "Sinal de atenção baseado em chuva e vento. Não prevê o nível da Lagoa dos Patos.",
+    }
+    _clima_cache.update(t=time.time(), dados=dados)
+    return dados
+
+
+# ------------------------------------------------------------------ frontend compilado
+if WEB.exists():
+    app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
+
+    @app.get("/{caminho:path}")
+    def spa(caminho: str):
+        alvo = WEB / caminho
+        if caminho and alvo.is_file():
+            return FileResponse(alvo)
+        return FileResponse(WEB / "index.html")

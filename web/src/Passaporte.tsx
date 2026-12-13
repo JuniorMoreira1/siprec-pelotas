@@ -1,0 +1,127 @@
+import L from 'leaflet'
+import { Printer, Smartphone } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
+import { CircleMarker, MapContainer, Polyline, TileLayer } from 'react-leaflet'
+import type { Diagnostico } from './api'
+import { NIVEL_INFO, dec, metros } from './api'
+import { CHAVE_PASSAPORTE } from './Morador'
+
+const TELEFONES = [
+  ['Defesa Civil de Pelotas', '(53) 99700-7575'],
+  ['Defesa Civil', '199'],
+  ['Bombeiros', '193'],
+  ['SAMU', '192'],
+]
+
+export default function Passaporte() {
+  const bruto = localStorage.getItem(CHAVE_PASSAPORTE)
+  if (!bruto) {
+    return <div className="p-8">Nenhum passaporte salvo neste aparelho. Abra o Escudo Pelotas e gere o seu.</div>
+  }
+  const p = JSON.parse(bruto) as Diagnostico & { gerado_em: string }
+  const d = p.domicilio
+  const info = NIVEL_INFO[p.nivel_alerta]
+  const link = `${window.location.origin}/?cod=${d.cod_unico}`
+  const pontos: L.LatLngExpression[] = [[d.lat, d.lon]]
+  if (p.abrigo) pontos.push([p.abrigo.lat, p.abrigo.lon])
+  const limites = L.latLngBounds(pontos).pad(0.3)
+
+  return (
+    <div className="mx-auto max-w-3xl bg-white p-6 print:p-0">
+      <div className="nao-imprimir mb-4 flex flex-wrap gap-2">
+        <button onClick={() => window.print()} className="flex items-center gap-2 rounded-lg bg-escudo px-4 py-2 font-semibold text-white">
+          <Printer size={16} /> Imprimir ou salvar PDF
+        </button>
+        <div className="flex items-center gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
+          <Smartphone size={16} /> Este passaporte fica salvo no aparelho e abre sem internet.
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border-2 border-slate-800">
+        <div className="flex items-center justify-between bg-escudo px-5 py-3 text-white">
+          <div>
+            <div className="text-xs uppercase tracking-widest opacity-80">Escudo Pelotas · Passaporte de Preparação</div>
+            <div className="text-xl font-bold">{d.endereco}</div>
+            <div className="text-sm opacity-90">{d.localidade} · Pelotas/RS</div>
+          </div>
+          <img src="/favicon.svg" alt="" className="h-12 w-12" />
+        </div>
+
+        <div className="grid grid-cols-[1fr_auto] gap-4 p-5">
+          <div className="space-y-3">
+            <div className="rounded-lg px-4 py-2 text-white" style={{ background: info.cor }}>
+              <div className="text-xs uppercase opacity-90">{p.cenario.descricao}</div>
+              <div className="text-2xl font-extrabold">{info.rotulo}</div>
+              {p.lamina_estimada_m !== null && p.lamina_estimada_m > 0 && <div className="text-sm">Água estimada: ~{dec(p.lamina_estimada_m)} m</div>}
+            </div>
+            <p className="text-sm leading-relaxed">{p.orientacao.diagnostico}</p>
+          </div>
+          <div className="text-center">
+            <QRCodeSVG value={link} size={112} />
+            <div className="mt-1 w-28 text-[10px] leading-tight text-slate-500">Escaneie para ver o plano atualizado</div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4 px-5">
+          <div className="rounded-lg border-2 border-emerald-600 p-3">
+            <div className="text-xs font-bold uppercase text-emerald-700">Para onde ir</div>
+            <div className="font-bold">{p.abrigo?.nome ?? '—'}</div>
+            <div className="text-sm">{p.abrigo?.endereco}</div>
+            <div className="text-xs text-slate-600">{metros(d.abrigo_dist_m)} em linha reta</div>
+          </div>
+          <div className="rounded-lg border-2 border-violet-600 p-3">
+            <div className="text-xs font-bold uppercase text-violet-700">Atendimento de saúde</div>
+            <div className="font-bold">{p.ubs?.nome ?? '—'}</div>
+            <div className="text-sm">{p.ubs?.endereco}</div>
+            <div className="text-xs text-slate-600">{metros(d.ubs_dist_m)} em linha reta</div>
+          </div>
+        </div>
+
+        <div className="mx-5 mt-4 h-56 overflow-hidden rounded-lg border border-slate-300">
+          <MapContainer bounds={limites} zoomControl={false} dragging={false} scrollWheelZoom={false} doubleClickZoom={false} attributionControl={false} className="h-full w-full">
+            <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+            {p.abrigo && <Polyline positions={[[d.lat, d.lon], [p.abrigo.lat, p.abrigo.lon]]} pathOptions={{ color: '#059669', weight: 4, dashArray: '8 6' }} />}
+            {p.abrigo && <CircleMarker center={[p.abrigo.lat, p.abrigo.lon]} radius={9} pathOptions={{ color: '#fff', weight: 2, fillColor: '#059669', fillOpacity: 1 }} />}
+            <CircleMarker center={[d.lat, d.lon]} radius={9} pathOptions={{ color: '#fff', weight: 2, fillColor: info.cor, fillOpacity: 1 }} />
+          </MapContainer>
+        </div>
+
+        <div className="grid grid-cols-[1.4fr_1fr] gap-4 p-5">
+          <div>
+            <div className="mb-1 text-sm font-bold">Faça antes de faltar luz</div>
+            <ol className="space-y-1 text-sm">
+              {p.orientacao.checklist.map((c) => (
+                <li key={c} className="flex gap-2">
+                  <span className="mt-0.5 inline-block h-4 w-4 shrink-0 rounded border-2 border-slate-500" />
+                  {c}
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div>
+            <div className="mb-1 text-sm font-bold">Telefones</div>
+            <table className="w-full text-sm">
+              <tbody>
+                {TELEFONES.map(([n, t]) => (
+                  <tr key={n}>
+                    <td className="pr-2">{n}</td>
+                    <td className="text-right font-bold tabular-nums">{t}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="mt-3 rounded bg-slate-100 p-2 text-xs">
+              Terreno: <b>{d.cota !== null ? `${dec(d.cota)} m` : '—'}</b> · Dique: <b>{d.dentro_dique === true ? 'dentro' : d.dentro_dique === false ? 'fora' : '—'}</b> · Maio/2024:{' '}
+              <b>{d.alagado_2024 ? 'alagou' : 'não alagou'}</b>
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-slate-200 px-5 py-2 text-[10px] text-slate-500">
+          Gerado em {new Date(p.gerado_em).toLocaleString('pt-BR')}. Siga sempre os avisos oficiais da Defesa Civil (SMS 40199). Abrigo indicado por estar em terreno
+          seguro; confirme a abertura com a Defesa Civil. Dados: IBGE Censo 2022, MDT Prefeitura de Pelotas (2015), Decreto 7.072/2025.
+        </div>
+      </div>
+    </div>
+  )
+}

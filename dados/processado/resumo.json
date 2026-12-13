@@ -1,0 +1,59 @@
+{
+ "domicilios": 165896,
+ "domicilios_com_cota": 155541,
+ "abaixo_2m_mdt": 10149,
+ "abaixo_4m_mdt": 38325,
+ "faixa_0_2_decreto": 7410,
+ "faixa_2_4_decreto": 30756,
+ "dentro_dique_abaixo_4m": 32306,
+ "alagados_2024": 10678,
+ "alagados_2024_por_tipo": {
+  "avanco_agua": 6853,
+  "mapeamento": 3010,
+  "retorno_esgoto": 308,
+  "relato_morador": 245,
+  "drenagem": 152,
+  "banhado": 110
+ },
+ "risco_0705": {
+  "Evacuação Imediata": 26485,
+  "Alerta": 3167
+ },
+ "validacao_2024": {
+  "cota_menor_2m": 0.296,
+  "cota_menor_3m": 0.706,
+  "cota_menor_3.13m": 0.735,
+  "cota_menor_4m": 0.858,
+  "cota_menor_5m": 0.884
+ },
+ "equipamentos": {
+  "escola_estadual": {
+   "total": 49,
+   "seguros": 38
+  },
+  "escola_municipal": {
+   "total": 37,
+   "seguros": 29
+  },
+  "escola_particular": {
+   "total": 16,
+   "seguros": 13
+  },
+  "hospital": {
+   "total": 6,
+   "seguros": 6
+  },
+  "ubs": {
+   "total": 37,
+   "seguros": 30
+  }
+ },
+ "cota_segura_m": 5.0,
+ "fontes": [
+  "CNEFE/Censo 2022 (IBGE) - residenciais_totais_Pelotas_IBGE_2022.xlsx",
+  "MDT 50 cm (2015) - Prefeitura de Pelotas",
+  "Decreto 7.072/2025 - áreas baixas cota 2 m e 4 m",
+  "Áreas alagadas 2024 e Mapa de risco 07/05/2024 - Observatório/Defesa Civil",
+  "UBS, escolas e hospitais - Prefeitura de Pelotas"
+ ]
+}

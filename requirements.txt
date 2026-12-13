@@ -1,0 +1,10 @@
+# API (produção)
+fastapi
+uvicorn[standard]
+pandas
+numpy
+scipy
+pyarrow
+httpx
+python-dotenv
+pydantic

@@ -1,0 +1,9 @@
+# Pipeline de dados (só para regenerar dados/processado a partir do kit)
+-r requirements.txt
+geopandas
+shapely
+pyproj
+pyogrio
+rasterio
+openpyxl
+lxml

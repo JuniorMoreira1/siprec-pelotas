@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  --color-escudo: #0f3d68;
+  --color-escudo-claro: #e8f1fa;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-slate-50 text-slate-800 antialiased; }
+.leaflet-container { font: inherit; }
+
+@media print {
+  .nao-imprimir { display: none !important; }
+  body { background: white; }
+  @page { size: A4; margin: 12mm; }
+}

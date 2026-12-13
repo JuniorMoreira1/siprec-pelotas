@@ -1,0 +1,143 @@
+export type Nivel = 'CRITICO' | 'ATENCAO' | 'BAIXO' | 'SEM_DADO'
+
+export interface Cenario {
+  nivel_m: number
+  dique_falha: boolean
+}
+
+export interface Equipamento {
+  id: string
+  tipo: 'ubs' | 'escola_estadual' | 'escola_municipal' | 'escola_particular' | 'hospital'
+  nome: string
+  endereco: string
+  vagas: number | null
+  telefone: string | null
+  cota_terreno: number | null
+  faixa_decreto: string | null
+  dentro_dique: boolean | null
+  alagado_2024: boolean
+  seguro: boolean
+  micro: string | null
+  lat: number
+  lon: number
+}
+
+export interface Domicilio {
+  cod_unico: number
+  endereco: string
+  localidade: string
+  cep: string | null
+  precisao: number
+  lat: number
+  lon: number
+  cota: number | null
+  faixa_decreto: string | null
+  dentro_dique: boolean | null
+  alagado_2024: string | null
+  tipo_2024: string | null
+  risco_0705: string | null
+  micro: string | null
+  micro_nome: string | null
+  macro: string | null
+  abrigo_id: string
+  abrigo_dist_m: number
+  ubs_id: string
+  ubs_dist_m: number
+}
+
+export interface Diagnostico {
+  domicilio: Domicilio
+  cenario: Cenario & { descricao: string }
+  nivel_alerta: Nivel
+  motivos: string[]
+  lamina_estimada_m: number | null
+  abrigo: Equipamento | null
+  ubs: Equipamento | null
+  orientacao: { diagnostico: string; checklist: string[]; mensagem_curta: string; fonte: string }
+  aviso: string
+}
+
+export interface ResultadoBusca {
+  cod_unico: number
+  endereco: string
+  localidade: string
+  lat: number
+  lon: number
+}
+
+export interface AbrigoDemanda {
+  id: string
+  nome: string
+  tipo: string
+  endereco: string
+  lat: number
+  lon: number
+  domicilios: number
+  pessoas_estimadas: number
+  capacidade_estimada: number | null
+  vagas_escolares: number | null
+  ocupacao: number | null
+}
+
+export interface Situacao {
+  cenario: Cenario & { descricao: string }
+  domicilios_atingidos: number
+  domicilios_criticos: number
+  pessoas_estimadas: number
+  pessoas_em_abrigo_publico: number
+  domicilios_que_dependem_do_dique: number
+  por_microrregiao: { codigo: string; nome: string; domicilios: number }[]
+  equipamentos_atingidos: (Equipamento & { lamina_estimada_m: number })[]
+  abrigos: AbrigoDemanda[]
+  abrigos_superlotados: number
+  pessoas_sem_vaga: number
+  premissas: Record<string, string | number>
+}
+
+export interface Clima {
+  chuva_7d_mm: number
+  dias_vento_sul: number
+  sinal: 'ALTO' | 'MODERADO' | 'NORMAL'
+  dias: { data: string; chuva_mm: number; vento_kmh: number; direcao_graus: number; vento_sul: boolean }[]
+  observacao: string
+}
+
+async function json<T>(r: Response): Promise<T> {
+  if (!r.ok) {
+    const corpo = await r.json().catch(() => ({}))
+    throw new Error(corpo.detail ?? `Erro ${r.status}`)
+  }
+  return r.json()
+}
+
+export const api = {
+  busca: (q: string) => fetch(`/api/busca?q=${encodeURIComponent(q)}`).then(json<ResultadoBusca[]>),
+  diagnostico: (alvo: { cod_unico?: number; lat?: number; lon?: number }, c: Cenario) =>
+    fetch('/api/diagnostico', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...alvo, ...c }),
+    }).then(json<Diagnostico>),
+  situacao: (c: Cenario) =>
+    fetch(`/api/situacao?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}`).then(json<Situacao>),
+  clima: () => fetch('/api/clima').then(json<Clima>),
+}
+
+export const NIVEL_INFO: Record<Nivel, { rotulo: string; cor: string; fundo: string }> = {
+  CRITICO: { rotulo: 'Risco crítico', cor: '#b91c1c', fundo: 'bg-red-600' },
+  ATENCAO: { rotulo: 'Atenção', cor: '#b45309', fundo: 'bg-amber-500' },
+  BAIXO: { rotulo: 'Risco baixo', cor: '#047857', fundo: 'bg-emerald-600' },
+  SEM_DADO: { rotulo: 'Sem dado de terreno', cor: '#475569', fundo: 'bg-slate-500' },
+}
+
+export const TIPO_EQ: Record<Equipamento['tipo'], string> = {
+  ubs: 'UBS',
+  escola_estadual: 'Escola estadual',
+  escola_municipal: 'Escola municipal',
+  escola_particular: 'Escola particular',
+  hospital: 'Hospital',
+}
+
+export const metros = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${m} m`)
+export const num = (n: number) => n.toLocaleString('pt-BR')
+export const dec = (n: number, c = 2) => n.toFixed(c).replace('.', ',')
