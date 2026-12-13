@@ -417,17 +417,21 @@ function ConfirmarAbrigos({ onConfirmados, onFocar }: { onConfirmados: () => voi
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button
               onClick={() => salvar([...marcados])}
-              disabled={salvando}
+              disabled={salvando || (!marcados.size && !conf.length)}
               className="rounded-xl bg-emerald-600 px-3 py-2.5 font-bold text-white disabled:opacity-50"
             >
               {salvando ? 'Salvando…' : `Confirmar ${marcados.size} abrigo(s)`}
             </button>
             <button
-              onClick={() => salvar([])}
-              disabled={salvando || !conf.length}
+              onClick={() => {
+                // Sempre desmarca tudo; se já havia confirmação salva, apaga também (volta a "possível abrigo").
+                setMarcados(new Set())
+                if (conf.length) salvar([])
+              }}
+              disabled={salvando || (!conf.length && !marcados.size)}
               className="rounded-xl bg-white px-3 py-2.5 font-bold text-slate-700 ring-1 ring-slate-300 disabled:opacity-40"
             >
-              Limpar confirmação
+              {conf.length ? 'Limpar confirmação' : 'Desmarcar todos'}
             </button>
           </div>
         </div>
