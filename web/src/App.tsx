@@ -33,8 +33,8 @@ export default function App() {
   )
 }
 
-const CAMADAS_MORADOR = new Set<Camada>(['cota02', 'cota24', 'alagadas', 'arroios', 'abrigos'])
-const CAMADAS_DEFESA = new Set<Camada>(['cota02', 'cota24', 'alagadas', 'arroios'])
+const CAMADAS_MORADOR = new Set<Camada>(['cota02', 'cota24', 'arroios', 'abrigos'])
+const CAMADAS_DEFESA = new Set<Camada>(['cota02', 'cota24', 'arroios'])
 const SEM_CHEIA: Cenario = { nivel_m: 0, dique_falha: false, chuva_mm: 0 }
 
 /** Tamanho da letra (A+): 100%, 115% ou 130%, guardado no aparelho. */
