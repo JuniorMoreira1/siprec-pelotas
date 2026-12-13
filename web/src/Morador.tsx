@@ -1,26 +1,4 @@
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Bot,
-  Building2,
-  CheckCircle2,
-  Circle,
-  CloudRain,
-  Cross,
-  Download,
-  History,
-  Loader2,
-  MapPin,
-  Navigation,
-  Phone,
-  Radio,
-  Search,
-  Send,
-  ShieldCheck,
-  SlidersHorizontal,
-  Square,
-  Volume2,
-} from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Bot, Building2, CheckCircle2, Circle, CircleCheck, Clock, CloudRain, Cross, Download, History, Loader2, MapPin, Navigation, Phone, Radio, Search, Send, ShieldCheck, SlidersHorizontal, Square, Volume2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Cenario, Diagnostico, Hoje, ResultadoBusca } from './api'
 import { KIT_OFICIAL, api, dec, metros, num } from './api'
@@ -425,20 +403,30 @@ export default function Morador({
 
       <Bloco numero={1} titulo="Para onde ir">
         {diag.abrigo && (
+          <div
+            className={`mb-3 flex items-start gap-3 rounded-xl border-2 px-3 py-3 ${
+              diag.abrigo_confirmado ? 'border-emerald-400 bg-emerald-50 text-emerald-900' : 'border-amber-400 bg-amber-50 text-amber-950'
+            }`}
+          >
+            {diag.abrigo_confirmado ? <CircleCheck size={28} className="shrink-0 text-emerald-700" /> : <Clock size={28} className="shrink-0 text-amber-700" />}
+            <div>
+              <div className="text-lg font-extrabold leading-tight">
+                {diag.abrigo_confirmado ? 'Abrigo confirmado pela Defesa Civil' : 'Possível abrigo: ainda não confirmado'}
+              </div>
+              <div className="mt-0.5">
+                {diag.abrigo_confirmado
+                  ? 'Este é o local que vai receber você.'
+                  : 'A Defesa Civil ainda vai confirmar quais escolas abrem. O local pode mudar: confira antes de sair de casa.'}
+              </div>
+            </div>
+          </div>
+        )}
+        {diag.abrigo && (
           <div className="flex gap-3">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
               <Building2 size={24} />
             </div>
             <div>
-              {diag.abrigo_confirmado ? (
-                <div className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-sm font-bold text-emerald-800">
-                  ✓ Abrigo confirmado pela Defesa Civil
-                </div>
-              ) : (
-                <div className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-sm font-bold text-amber-800">
-                  Possível abrigo · aguardando confirmação
-                </div>
-              )}
               <div className="text-xl font-bold leading-tight">{diag.abrigo.nome}</div>
               <div className="text-lg text-slate-700">{diag.abrigo.endereco}</div>
               <div className="mt-1 text-emerald-800">
@@ -479,7 +467,7 @@ export default function Morador({
         <p className="mt-3 text-sm text-slate-600">
           {diag.abrigo_confirmado
             ? 'Este abrigo foi confirmado pela Defesa Civil para esta situação.'
-            : 'A Defesa Civil ainda não confirmou quais abrigos vão abrir. Este é o local seguro mais próximo e pode mudar: acompanhe os avisos.'}{' '}
+            : 'Este é o local seguro mais próximo da sua casa.'}{' '}
           Emergência: 199 Defesa Civil · 193 Bombeiros · 192 SAMU.
         </p>
       </Bloco>
