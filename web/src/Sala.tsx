@@ -172,7 +172,7 @@ function Listas({ s, onFocar }: { s: Situacao; onFocar: (lat: number, lon: numbe
                         </span>
                       </span>
                     </span>
-                    <span className="shrink-0 tabular-nums text-red-700">{dec(e.lamina_estimada_m, 1)} m</span>
+                    <span className="shrink-0 tabular-nums text-red-700">{e.lamina_estimada_m < 0.1 ? 'água chega ao local' : `${dec(e.lamina_estimada_m, 1)} m`}</span>
                   </button>
                 </li>
               ))}
@@ -313,7 +313,22 @@ function Acoes({ s, boletim, cenario }: { s: Situacao; boletim: Boletim | null; 
 }
 
 /** A Defesa Civil marca quais abrigos vão abrir. Até lá, a população vê "possível abrigo". */
-function ConfirmarAbrigos({ onConfirmados, onFocar }: { onConfirmados: () => void; onFocar: (lat: number, lon: number, zoom?: number) => void }) {
+/** Distância aproximada em metros (suficiente para ordenar escolas perto de um bairro). */
+function distM(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
+  const dx = (a.lon - b.lon) * 94_400
+  const dy = (a.lat - b.lat) * 110_540
+  return Math.hypot(dx, dy)
+}
+
+function ConfirmarAbrigos({
+  s,
+  onConfirmados,
+  onFocar,
+}: {
+  s: Situacao | null
+  onConfirmados: () => void
+  onFocar: (lat: number, lon: number, zoom?: number) => void
+}) {
   const [dados, setDados] = useState<Abrigos | null>(null)
   const [aberto, setAberto] = useState(false)
   const [marcados, setMarcados] = useState<Set<string>>(new Set())
@@ -328,9 +343,10 @@ function ConfirmarAbrigos({ onConfirmados, onFocar }: { onConfirmados: () => voi
         setMarcados(new Set(d.confirmados))
       })
       .catch(() => setDados(null))
+  // Recarrega quando o cenário muda (outra leitura da régua, outra chuva).
   useEffect(() => {
     carregar()
-  }, [])
+  }, [s?.cenario.nivel_m, s?.cenario.chuva_mm])
 
   const salvar = (ids: string[]) => {
     setSalvando(true)
@@ -346,6 +362,24 @@ function ConfirmarAbrigos({ onConfirmados, onFocar }: { onConfirmados: () => voi
 
   if (!dados) return null
   const conf = dados.candidatos.filter((a) => a.confirmado)
+  const semVaga = s?.pessoas_sem_vaga ?? 0
+  // Faltam vagas nos abrigos confirmados: sugere as escolas seguras mais perto dos bairros mais atingidos.
+  const sugestoes: AbrigoCandidato[] = []
+  if (conf.length && semVaga > 0 && s) {
+    let cobre = 0
+    const livres = dados.candidatos.filter((a) => !a.confirmado)
+    for (const b of s.por_microrregiao.filter((m) => m.lat != null).slice(0, 4)) {
+      for (const a of [...livres].sort((x, y) => distM(x, b) - distM(y, b)).slice(0, 3)) {
+        if (cobre >= semVaga || sugestoes.length >= 6) break
+        if (!sugestoes.includes(a)) {
+          sugestoes.push(a)
+          cobre += a.capacidade_estimada
+        }
+      }
+    }
+  }
+  const borda = semVaga > 0 ? 'border-red-500' : conf.length ? 'border-emerald-500' : 'border-amber-400'
+
   const vagas = conf.reduce((t, a) => t + a.capacidade_estimada, 0)
   const f = filtro.trim().toLowerCase()
   const lista = dados.candidatos.filter((a) => !f || `${a.nome} ${a.bairro ?? ''} ${a.endereco}`.toLowerCase().includes(f))
@@ -362,7 +396,7 @@ function ConfirmarAbrigos({ onConfirmados, onFocar }: { onConfirmados: () => voi
     })
 
   return (
-    <div className={`rounded-2xl border-2 bg-white p-4 shadow-sm ${conf.length ? 'border-emerald-500' : 'border-amber-400'}`}>
+    <div className={`rounded-2xl border-2 bg-white p-4 shadow-sm ${borda}`}>
       <div className="flex items-center gap-2 text-lg font-bold text-slate-900">
         <Building2 size={20} /> Abrigos que vão abrir
       </div>
@@ -376,6 +410,38 @@ function ConfirmarAbrigos({ onConfirmados, onFocar }: { onConfirmados: () => voi
           <b className="text-amber-700">Nenhum abrigo confirmado.</b> A população vê o local seguro mais próximo como <b>possível abrigo</b>, aguardando
           confirmação.
         </p>
+      )}
+      {semVaga > 0 && (
+        <div className="mt-2 rounded-xl bg-red-50 p-3 text-red-900">
+          <b>Faltam vagas para cerca de {num(semVaga)} pessoas.</b>{' '}
+          {conf.length ? 'Confirme mais abrigos perto dos bairros mais atingidos:' : 'Mesmo abrindo todas as escolas seguras, faltam vagas: prepare locais extras (ginásios, igrejas).'}
+          {sugestoes.length > 0 && (
+            <>
+              <ul className="mt-2 space-y-1">
+                {sugestoes.map((a) => (
+                  <li key={a.id} className="flex items-start justify-between gap-2">
+                    <span>
+                      <b>{a.nome}</b>
+                      <span className="block text-sm">
+                        {a.bairro ?? 'Pelotas'} · ~{num(a.capacidade_estimada)} vagas
+                      </span>
+                    </span>
+                    <button onClick={() => onFocar(a.lat, a.lon, 16)} className="shrink-0 text-sm font-semibold underline">
+                      ver no mapa
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button
+                onClick={() => salvar([...conf.map((a) => a.id), ...sugestoes.map((a) => a.id)])}
+                disabled={salvando}
+                className="mt-2 w-full rounded-xl bg-red-600 px-3 py-2.5 font-bold text-white disabled:opacity-50"
+              >
+                {salvando ? 'Salvando…' : `Confirmar também estes ${sugestoes.length} abrigos`}
+              </button>
+            </>
+          )}
+        </div>
       )}
       {dados.atualizado_em && conf.length > 0 && (
         <div className="text-sm text-slate-600">Atualizado em {new Date(dados.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</div>
@@ -587,7 +653,7 @@ export default function Sala({
 
           <RegistrarLeitura hoje={hoje} onNivelRegistrado={onNivelRegistrado} />
 
-          <ConfirmarAbrigos onConfirmados={onAbrigosConfirmados} onFocar={onFocar} />
+          <ConfirmarAbrigos s={ehHoje ? s : null} onConfirmados={onAbrigosConfirmados} onFocar={onFocar} />
 
           {!s || !ehHoje ? (
             <div className="flex items-center gap-2 text-slate-700">

@@ -72,6 +72,15 @@ def _protegido(dentro_dique, cenario: Cenario):
     return (dentro_dique == True) & (not cenario.dique_falha)  # noqa: E712
 
 
+# O Canal São Gonçalo e as lagoas já entram pelo modelo do canal (régua): não somar de novo como arroio de chuva.
+CORPOS_DO_CANAL = re.compile(r"gon[çc]alo|lagoa|laguna", re.I)
+
+
+def _m(x: float, casas: int = 2) -> str:
+    """Número em metros no formato brasileiro (vírgula)."""
+    return f"{x:.{casas}f}".replace(".", ",") + " m"
+
+
 def avaliar(dom: dict, cenario: Cenario) -> dict:
     """Classifica um domicílio. Retorna nível, motivos (texto) e métricas."""
     cota = dom.get("cota")
@@ -89,43 +98,51 @@ def avaliar(dom: dict, cenario: Cenario) -> dict:
         if lamina > 0 and not protegido:
             nivel = "CRITICO" if lamina >= LAMINA_CRITICA_M else "ATENCAO"
             motivos.append(
-                f"O terreno está a {cota:.2f} m, abaixo do nível simulado de {cenario.nivel_m:.2f} m "
-                f"(lâmina estimada de {lamina:.2f} m)."
+                f"O terreno está a {_m(cota)}, abaixo do nível previsto do canal ({_m(cenario.nivel_m)}): "
+                f"a água pode chegar a cerca de {_m(lamina)} dentro do terreno."
             )
             if dentro is True:
                 motivos.append("A área fica dentro do dique, e o cenário considera falha no dique.")
         elif lamina > 0 and protegido:
             nivel = "ATENCAO"
             motivos.append(
-                f"O terreno está a {cota:.2f} m, abaixo do nível simulado, mas protegido pelo dique. "
-                "Se o dique falhar, a lâmina estimada seria de "
-                f"{lamina:.2f} m."
+                f"O terreno está a {_m(cota)}, abaixo do nível previsto do canal, mas protegido pelo dique. "
+                f"Se o dique falhar, a água pode chegar a cerca de {_m(lamina)}."
             )
         elif lamina > -MARGEM_ATENCAO_M:
             nivel = "ATENCAO"
             motivos.append(
-                f"O terreno está a {cota:.2f} m, só {cota - cenario.nivel_m:.2f} m ACIMA do nível previsto do canal "
-                f"({cenario.nivel_m:.2f} m): a água chega perto, mas não deve entrar na casa."
+                f"O terreno está a {_m(cota)}, só {_m(cota - cenario.nivel_m)} ACIMA do nível previsto do canal "
+                f"({_m(cenario.nivel_m)}): a água chega perto, mas não deve entrar na casa."
             )
         else:
             nivel = "BAIXO"
             if cenario.nivel_m >= 0.5:
-                motivos.append(f"O terreno está a {cota:.2f} m, acima do nível simulado de {cenario.nivel_m:.2f} m.")
+                motivos.append(f"O terreno está a {_m(cota)}, acima do nível previsto do canal ({_m(cenario.nivel_m)}).")
             else:
-                motivos.append(f"Sem cheia do canal neste cenário (terreno a {cota:.2f} m).")
+                motivos.append(f"Sem cheia do canal neste cenário (terreno a {_m(cota)}).")
 
     # Chuva local: subida dos arroios
     sub = subida_arroio(cenario.chuva_mm)
     alt = dom.get("altura_arroio_m")
     dist = dom.get("arroio_dist_m")
-    if sub > 0 and alt is not None and not (isinstance(alt, float) and np.isnan(alt)) and dist is not None and dist <= ARROIO_RAIO_M:
+    nome_curso = dom.get("arroio_nome") or ""
+    if (
+        sub > 0
+        and alt is not None
+        and not (isinstance(alt, float) and np.isnan(alt))
+        and dist is not None
+        and dist <= ARROIO_RAIO_M
+        and not CORPOS_DO_CANAL.search(nome_curso)
+    ):
         lam_a = round(sub - alt, 2)
         nome = dom.get("arroio_nome") or "um arroio"
         if lam_a > 0:
             n_a = "CRITICO" if lam_a >= LAMINA_CRITICA_M else "ATENCAO"
             motivos.append(
-                f"Com {cenario.chuva_mm:.0f} mm de chuva, o {nome} ({dist} m daqui) pode subir ~{sub:.1f} m "
-                f"e a casa está só {max(alt, 0):.1f} m acima dele (lâmina estimada de {lam_a:.2f} m)."
+                f"Com {cenario.chuva_mm:.0f} mm de chuva, o {nome} ({dist} m daqui) pode subir cerca de {_m(sub, 1)}. "
+                + (f"A casa está só {_m(alt)} acima dele" if alt > 0 else "A casa está no nível dele ou abaixo")
+                + f": a água pode chegar a cerca de {_m(lam_a)} no terreno."
             )
             if nivel in ("BAIXO", "SEM_DADO") or (nivel == "ATENCAO" and n_a == "CRITICO"):
                 nivel = n_a
@@ -164,7 +181,8 @@ def lamina_arroio(df: pd.DataFrame, cenario: Cenario) -> pd.Series:
     if sub <= 0 or "altura_arroio_m" not in df:
         return pd.Series(np.nan, index=df.index)
     lam = sub - df["altura_arroio_m"].astype(float)
-    return lam.where((lam > 0) & (df["arroio_dist_m"] <= ARROIO_RAIO_M))
+    do_canal = df["arroio_nome"].fillna("").str.contains(CORPOS_DO_CANAL)
+    return lam.where((lam > 0) & (df["arroio_dist_m"] <= ARROIO_RAIO_M) & ~do_canal)
 
 
 def laminas(df: pd.DataFrame, cenario: Cenario) -> pd.DataFrame:

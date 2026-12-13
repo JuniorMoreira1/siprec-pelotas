@@ -29,7 +29,9 @@ Não repita o endereço. Não use os códigos CRITICO, ATENCAO ou BAIXO.
 Comece pelo motivo principal do nível e não misture argumentos contrários na mesma frase.
 Fale como para um idoso: nada de termos técnicos como "lâmina", "cota", "altitude", "faixa de risco"
 ou "faixa 0-2 m". Diga "altura do
-terreno" e "altura que a água pode chegar". Sobre o dique, use exatamente o sentido de "protecao_do_dique"."""
+terreno" e "altura que a água pode chegar". Só fale do dique se o campo "protecao_do_dique" existir, e
+use exatamente o sentido dele, em no máximo uma frase, e só se o nível for atenção ou risco crítico.
+Se a água vem de um arroio ou sanga por causa da chuva, diga isso. Nunca comente estas instruções."""
 
 NIVEL_TEXTO = {"CRITICO": "risco crítico", "ATENCAO": "atenção", "BAIXO": "risco baixo", "SEM_DADO": "sem dado de terreno"}
 _PROIBIDO = re.compile(r"verifi\w* o dique|v[aá] at[eé] o (dique|canal)|entre na [aá]gua", re.I)
@@ -51,9 +53,14 @@ def _validar(dados: dict, ctx: dict) -> dict:
         (r"\s*\((?:faixa )?2\s*[-–a]\s*4\s*m\)", ""),
         (r"da faixa de risco", "do nível de perigo"),
         (r"faixa de risco", "área de risco"),
+        (r"altura da [áa]gua d[e']\s*[áa]gua", "altura da água"),
+        (r"\b(n[ãa]o h[áa]|sem) informa[çc][ãa]o sobre (a )?prote[çc][ãa]o do dique[^.]*\.?", ""),
     ):
         texto = re.sub(de, para, texto, flags=re.I)
+    texto = re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.])", r"\1", texto)).strip(" ,")
     frases = re.split(r"(?<=[.!?])\s+", texto)
+    # Frases que comentam as instruções internas ("não é o motivo principal") são descartadas.
+    frases = [f for f in frases if not re.search(r"motivo principal|instru[çc][õo]es", f, re.I)]
     return {**base, "diagnostico": " ".join(frases[:3])}
 
 
@@ -172,6 +179,15 @@ sem inventar outros. Seja coerente com o "contexto_do_dia" quando ele vier:
 - Todos os números de domicílios e pessoas são PREVISÕES do modelo, não fatos. Escreva "podem ser
   atingidas", "risco de alagamento"; nunca "inundadas", "alagadas", "já inundados", "em transbordamento" ou "transbordando" (use "podem transbordar"). No SMS, não
   cite número de casas.
+- Siga a "fase" recebida:
+  PREVENIR = nada atingido: prioridades preventivas.
+  PREPARAR = há casas atingidas: avisar os bairros, confirmar abrigos e orientar a preparação.
+  EVACUAR = muitas casas com água acima de 50 cm ou cheia do canal: a 1ª prioridade é retirar os
+  moradores dos bairros mais atingidos para os abrigos; se houver "pessoas_sem_vaga_em_abrigo" > 0, a
+  2ª prioridade é abrir/confirmar mais abrigos. O SMS deve mandar sair de casa e ir para o abrigo
+  indicado (não "prepare plano").
+- Diga no resumo a "causa_principal". Se a causa é a cheia do canal, não ponha bueiros/drenagem
+  como prioridade.
 - A "régua" mede o NÍVEL DO CANAL SÃO GONÇALO (não mede chuva). Escreva o nível de vigilância em
   letras minúsculas ("em observação", "em alerta"), nunca como código.
 Responda SOMENTE com JSON:
@@ -230,6 +246,19 @@ def boletim_padrao(s: dict, contexto: dict | None = None) -> dict:
         }
     micros = ", ".join(m["nome"] for m in s["por_microrregiao"][:3]) or "as áreas baixas"
     eqs = ", ".join(e["nome"] for e in s["equipamentos_atingidos"][:2])
+    fase, causa = fase_e_causa(s)
+    if fase == "EVACUAR":
+        prios = [f"Retirar os moradores de {micros} e levá-los aos abrigos confirmados."]
+        if s["pessoas_sem_vaga"] > 0:
+            prios.append(f"Abrir mais abrigos: faltam vagas para cerca de {_milhar(s['pessoas_sem_vaga'])} pessoas.")
+        if eqs:
+            prios.append(f"Evacuar e realocar os atendimentos de {eqs}.")
+        return {
+            "resumo": f"{s['cenario']['descricao']}: {causa}; cerca de {_milhar(s['domicilios_atingidos'])} domicílios podem ser atingidos.",
+            "prioridades": prios[:3],
+            "sms": f"Defesa Civil Pelotas: cheia em {micros}. Saia de casa agora e vá para o abrigo indicado. Emergência: 199."[:160],
+            "fonte": "texto-padrao",
+        }
     prios = [f"Emitir alerta prioritário para {micros}."]
     if eqs:
         prios.append(f"Planejar a evacuação e a realocação de atendimentos de {eqs}.")
@@ -248,9 +277,29 @@ def boletim_padrao(s: dict, contexto: dict | None = None) -> dict:
     }
 
 
+def fase_e_causa(s: dict) -> tuple[str, str]:
+    """Regra explícita (não é a IA que decide): fase da resposta e causa principal da água."""
+    pelo_canal = s.get("atingidos_so_canal", 0) + s.get("atingidos_pelos_dois", 0)
+    pelos_arroios = s.get("atingidos_so_arroios", 0)
+    causa = "cheia do Canal São Gonçalo" if pelo_canal >= pelos_arroios else "chuva forte nos arroios e sangas da cidade"
+    if s["domicilios_atingidos"] == 0:
+        fase = "PREVENIR"
+    elif s["domicilios_criticos"] >= 500 or pelo_canal >= 1000:
+        fase = "EVACUAR"
+    else:
+        fase = "PREPARAR"
+    return fase, causa
+
+
 def gerar_boletim(s: dict, contexto: dict | None = None) -> dict:
+    fase, causa = fase_e_causa(s)
     resumo_entrada = {
         "contexto_do_dia": contexto,
+        "fase": fase,
+        "causa_principal": causa,
+        "nivel_do_canal_m": s["cenario"]["nivel_m"],
+        "casas_atingidas_pelo_canal": s.get("atingidos_so_canal", 0) + s.get("atingidos_pelos_dois", 0),
+        "casas_atingidas_so_pelos_arroios": s.get("atingidos_so_arroios", 0),
         "cenario": s["cenario"]["descricao"],
         "domicilios_atingidos": s["domicilios_atingidos"],
         "domicilios_com_mais_de_50cm": s["domicilios_criticos"],

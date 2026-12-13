@@ -26,6 +26,12 @@ import type { Cenario, Diagnostico, Hoje, ResultadoBusca } from './api'
 import { KIT_OFICIAL, api, dec, metros, num } from './api'
 import Simulador, { EXEMPLO_2024, iguais } from './Simulador'
 
+/** Tempo a pé: distância em linha reta × 1,3 (ruas), a 4 km/h (ritmo de idoso). */
+function aPe(m: number | null | undefined) {
+  const min = Math.max(1, Math.round(((m ?? 0) * 1.3) / 67))
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`
+}
+
 export const CHAVE_PASSAPORTE = 'escudo:passaporte'
 
 const EXEMPLOS: ResultadoBusca[] = [
@@ -435,7 +441,14 @@ export default function Morador({
               )}
               <div className="text-xl font-bold leading-tight">{diag.abrigo.nome}</div>
               <div className="text-lg text-slate-700">{diag.abrigo.endereco}</div>
-              <div className="mt-1 text-emerald-800">{metros(d.abrigo_dist_m)} daqui · em terreno alto</div>
+              <div className="mt-1 text-emerald-800">
+                {metros(d.abrigo_dist_m)} daqui · cerca de {aPe(d.abrigo_dist_m)} a pé · em terreno alto
+              </div>
+              {(d.abrigo_dist_m ?? 0) > 1500 && (
+                <div className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-amber-900">
+                  <b>Longe para ir a pé?</b> Idosos, pessoas com deficiência ou sem carro podem pedir transporte à Defesa Civil pelo <b>199</b>.
+                </div>
+              )}
             </div>
           </div>
         )}

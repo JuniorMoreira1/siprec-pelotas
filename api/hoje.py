@@ -214,8 +214,8 @@ def vigilancia(vazao: dict | None, chuva_7d_mm: float | None, nivel: dict | None
     if nivel:
         n = nivel["nivel_m"]
         if n >= 2.0:
-            pontos += 2
-            motivos.append(f"Canal São Gonçalo medido a {str(n).replace('.', ',')} m.")
+            pontos += 3  # cheia do canal: alerta e motivo principal
+            motivos.insert(0, f"Cheia do Canal São Gonçalo: régua a {str(n).replace('.', ',')} m. Áreas baixas perto do canal podem alagar.")
         elif n >= 1.5:
             pontos += 1
             motivos.append(f"Canal São Gonçalo medido a {str(n).replace('.', ',')} m.")
@@ -225,11 +225,14 @@ def vigilancia(vazao: dict | None, chuva_7d_mm: float | None, nivel: dict | None
         nomes = [c["nome"] if c["nome"][0] != "O" else c["nome"].lower() for c in transb]
         lista = nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1]
         verbo = "pode" if len(nomes) == 1 else "podem"
-        motivos.insert(0, f"{lista[0].upper() + lista[1:]} {verbo} transbordar com a chuva prevista.")
+        motivos.insert(1 if (nivel and nivel["nivel_m"] >= 2.0) else 0, f"{lista[0].upper() + lista[1:]} {verbo} transbordar com a chuva prevista.")
+    canal_cheio = bool(nivel and nivel["nivel_m"] >= 2.0)
     estado = "ALERTA" if pontos >= 3 else "OBSERVACAO" if pontos >= 1 else "NORMAL"
     texto = {
         "NORMAL": "Sem sinal de cheia nos próximos dias. Bom momento para preparar o plano da família.",
         "OBSERVACAO": "Há sinais de aumento da água. Confira o plano da sua casa e acompanhe os avisos.",
         "ALERTA": "Sinais fortes de cheia. Siga as orientações da Defesa Civil e prepare-se para sair.",
     }[estado]
+    if canal_cheio:
+        texto = "Cheia do Canal São Gonçalo. Quem mora em área de risco deve ir para o abrigo indicado."
     return {"estado": estado, "texto": texto, "motivos": motivos or ["Nenhum sinal acima dos limites de atenção."]}

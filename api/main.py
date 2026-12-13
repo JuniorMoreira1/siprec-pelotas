@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from scipy.spatial import cKDTree
 
 from ia import gerar_boletim, gerar_orientacao, nome_provedor
-from motor_risco import ARROIO_RAIO_M, capacidade, CHUVA_INICIO_MM, CHUVA_MM_POR_METRO, SUBIDA_MAX_M, Cenario, alocar_abrigos, atingidos, avaliar, situacao, subida_arroio
+from motor_risco import ARROIO_RAIO_M, CORPOS_DO_CANAL, capacidade, CHUVA_INICIO_MM, CHUVA_MM_POR_METRO, SUBIDA_MAX_M, Cenario, alocar_abrigos, atingidos, avaliar, situacao, subida_arroio
 
 RAIZ = Path(__file__).resolve().parents[1]
 load_dotenv(RAIZ / ".env")
@@ -222,11 +222,16 @@ def diagnostico(p: PedidoDiagnostico):
             if dom.get("cota") is None or cen.nivel_m < 0.5
             else f"terreno {abs(dom['cota'] - cen.nivel_m):.2f} m {'ACIMA' if dom['cota'] >= cen.nivel_m else 'ABAIXO'} do nível previsto do canal"
         ),
-        "protecao_do_dique": {
-            True: "a casa fica DENTRO da área protegida pelo dique"
-            + (" (e neste cenário o dique falha)" if cen.dique_falha else " (o dique está funcionando neste cenário)"),
-            False: "a casa fica FORA da área protegida pelo dique: o dique não a protege (isso não quer dizer que o dique esteja desligado)",
-        }.get(dom.get("dentro_dique"), "sem informação sobre o dique"),
+        # Só entra quando importa: casa em terreno baixo (até 5 m) com informação do dique.
+        "protecao_do_dique": (
+            {
+                True: "a casa fica DENTRO da área protegida pelo dique"
+                + (" (e neste cenário o dique falha)" if cen.dique_falha else " (o dique está funcionando neste cenário)"),
+                False: "a casa fica FORA da área protegida pelo dique: o dique não a protege (isso não quer dizer que o dique esteja desligado)",
+            }.get(dom.get("dentro_dique"))
+            if (dom.get("cota") or 99) <= 5
+            else None
+        ),
         "faixa_decreto_7072": dom.get("faixa_decreto"),
         "historico_2024_tipo": dom.get("tipo_2024"),
         "historico_2024_area": dom.get("alagado_2024"),
@@ -241,6 +246,8 @@ def diagnostico(p: PedidoDiagnostico):
         else None,
         "ubs": {"nome": ubs["nome"], "endereco": ubs["endereco"], "distancia_m": dom.get("ubs_dist_m")} if ubs else None,
     }
+    if contexto["protecao_do_dique"] is None:
+        contexto.pop("protecao_do_dique")
     orientacao = gerar_orientacao(contexto) if p.usar_ia else None
     if orientacao is None:
         from ia import texto_padrao
@@ -373,7 +380,7 @@ def previsao_canais(chuva_mm: float) -> list[dict]:
     sub = subida_arroio(chuva_mm)
     nomes_principais = {n for _, ns in CANAIS for n in ns}
     grupos = [(r, perto[perto["arroio_nome"].isin(ns)]) for r, ns in CANAIS]
-    grupos.append(("Outros arroios e sangas", perto[~perto["arroio_nome"].isin(nomes_principais) & ~perto["arroio_nome"].fillna("").str.contains("Gonçalo")]))
+    grupos.append(("Outros arroios e sangas", perto[~perto["arroio_nome"].isin(nomes_principais) & ~perto["arroio_nome"].fillna("").str.contains(CORPOS_DO_CANAL)]))
     out = []
     for rotulo, g in grupos:
         alturas = g["altura_arroio_m"].dropna().sort_values().to_numpy()
