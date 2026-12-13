@@ -121,7 +121,7 @@ export default function PainelHoje({ hoje, modo = 'morador' }: { hoje: Hoje | nu
         <p className="font-medium">{hoje.vigilancia.texto}</p>
         {hoje.vigilancia.motivos.length > 0 && (
           <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">
-            {hoje.vigilancia.motivos.map((m) => (defesa || !m.startsWith('Rio Jacuí') ? m : `Mais água que o normal chegando à Lagoa dos Patos (vazão ${v?.classe_pico?.rotulo ?? 'alta'}).`)).map((m) => (
+            {hoje.vigilancia.motivos.filter((m) => defesa || !m.startsWith('Rio Jacuí')).map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>
