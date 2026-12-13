@@ -189,7 +189,7 @@ export default function PainelHoje({ hoje, modo = 'morador' }: { hoje: Hoje | nu
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-              <Gauge size={14} /> Canais e arroios da cidade
+              <Gauge size={14} /> Canais e arroios: risco estimado pela chuva prevista
             </div>
             <div className="mt-1 flex items-baseline justify-between gap-2 border-b border-slate-200 pb-1.5 text-sm">
               <span>
@@ -222,7 +222,7 @@ export default function PainelHoje({ hoje, modo = 'morador' }: { hoje: Hoje | nu
                       c.estado === 'TRANSBORDA' ? 'bg-red-600 text-white' : c.estado === 'ATENCAO' ? 'bg-amber-400 text-amber-950' : 'bg-emerald-100 text-emerald-800'
                     }`}
                   >
-                    {c.estado === 'TRANSBORDA' ? `transborda · ${num(c.casas_atingidas)} casas` : c.estado === 'ATENCAO' ? 'atenção' : 'normal'}
+                    {c.estado === 'TRANSBORDA' ? `pode transbordar · ${num(c.casas_atingidas)} casas` : c.estado === 'ATENCAO' ? 'atenção' : 'sem risco previsto'}
                   </span>
                 </li>
               ))}
