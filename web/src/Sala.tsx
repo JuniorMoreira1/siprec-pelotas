@@ -2,9 +2,9 @@ import { AlertTriangle, Bot, Building2, Copy, Gauge, Home, Loader2, ShieldAlert,
 import { useEffect, useState } from 'react'
 import type { Boletim, Cenario, Hoje, Situacao } from './api'
 import { TIPO_EQ, api, dec, num } from './api'
-import type { Preset } from './Morador'
 import { CartaoIA } from './Morador'
 import PainelHoje from './PainelHoje'
+import Simulador from './Simulador'
 
 function Kpi({ icone, rotulo, valor, detalhe, destaque }: { icone: React.ReactNode; rotulo: string; valor: string; detalhe?: string; destaque?: boolean }) {
   return (
@@ -32,11 +32,9 @@ export default function Sala({
   carregando,
   cenario,
   onCenario,
-  presets,
   hoje,
   onNivelRegistrado,
 }: {
-  presets: Preset[]
   hoje: Hoje | null
   onNivelRegistrado: () => void
   situacao: Situacao | null
@@ -44,15 +42,13 @@ export default function Sala({
   cenario: Cenario
   onCenario: (c: Cenario) => void
 }) {
-  const [nivel, setNivel] = useState(cenario.nivel_m)
   const [leitura, setLeitura] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [boletim, setBoletim] = useState<Boletim | null>(null)
   const [gerando, setGerando] = useState(false)
   const [copiado, setCopiado] = useState(false)
 
-  useEffect(() => setNivel(cenario.nivel_m), [cenario.nivel_m])
-  useEffect(() => setBoletim(null), [cenario.nivel_m, cenario.dique_falha])
+  useEffect(() => setBoletim(null), [cenario.nivel_m, cenario.dique_falha, cenario.chuva_mm])
   const registrar = () => {
     const v = Number(leitura.replace(',', '.'))
     if (!Number.isFinite(v)) return
@@ -85,75 +81,7 @@ export default function Sala({
         <p className="text-slate-600">Simule a cheia e veja o impacto antes que ela aconteça.</p>
       </div>
 
-      <PainelHoje hoje={hoje} compacto />
-
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-center gap-2 font-bold">
-          <Gauge size={18} /> Registrar a leitura de hoje
-        </div>
-        <p className="mt-1 text-sm text-slate-600">Nível do Canal São Gonçalo lido na régua. Vira o cenário "Hoje" para toda a população.</p>
-        <div className="mt-2 flex gap-2">
-          <input
-            value={leitura}
-            onChange={(e) => setLeitura(e.target.value)}
-            inputMode="decimal"
-            placeholder="ex.: 1,20"
-            className="w-28 rounded-xl border-2 border-slate-300 px-3 py-2 outline-none focus:border-escudo"
-            aria-label="Nível do canal em metros"
-          />
-          <span className="self-center text-slate-500">m</span>
-          <button
-            onClick={registrar}
-            disabled={salvando || !leitura}
-            className="ml-auto rounded-xl bg-escudo px-4 py-2 font-semibold text-white disabled:opacity-40"
-          >
-            {salvando ? 'Salvando…' : 'Registrar'}
-          </button>
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-2 font-bold">Escolha o cenário</div>
-        <div className="grid gap-2">
-          {presets.map((p) => {
-            const ativo = p.c.nivel_m === cenario.nivel_m && p.c.dique_falha === cenario.dique_falha
-            return (
-              <button
-                key={p.id}
-                onClick={() => onCenario(p.c)}
-                className={`flex items-center justify-between rounded-xl border-2 px-3 py-2 text-left ${
-                  ativo ? (p.c.dique_falha ? 'border-red-600 bg-red-50' : 'border-escudo bg-sky-50') : 'border-slate-200 hover:border-slate-400'
-                }`}
-              >
-                <span className="font-semibold">{p.rotulo}</span>
-                <span className="text-sm text-slate-500">{p.detalhe}</span>
-              </button>
-            )
-          })}
-        </div>
-        <details className="mt-3 text-sm">
-          <summary className="cursor-pointer font-semibold text-slate-600">Ajuste fino</summary>
-          <label className="mt-2 flex items-center gap-2">
-            <span className="whitespace-nowrap">Nível do canal</span>
-            <input
-              type="range"
-              min={1}
-              max={4}
-              step={0.05}
-              value={nivel}
-              onChange={(e) => setNivel(Number(e.target.value))}
-              onPointerUp={() => onCenario({ ...cenario, nivel_m: nivel })}
-              onKeyUp={() => onCenario({ ...cenario, nivel_m: nivel })}
-              className="flex-1 accent-sky-700"
-            />
-            <b className="w-14 tabular-nums">{dec(nivel)} m</b>
-          </label>
-          <label className="mt-2 flex items-center gap-2">
-            <input type="checkbox" checked={cenario.dique_falha} onChange={(e) => onCenario({ ...cenario, dique_falha: e.target.checked })} />
-            Considerar falha no dique
-          </label>
-        </details>
-      </div>
+      <Simulador cenario={cenario} onCenario={onCenario} hoje={hoje} mostrarDique />
 
       {!s ? (
         <div className="flex items-center gap-2 text-slate-600">
@@ -166,6 +94,16 @@ export default function Sala({
             <div className="mt-1 text-4xl font-extrabold tabular-nums">{num(s.domicilios_atingidos)} casas</div>
             <div className="text-lg">
               atingidas · cerca de <b>{num(s.pessoas_estimadas)}</b> pessoas
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+              <div className="rounded-lg bg-white/15 px-3 py-2">
+                <div className="opacity-80">pela cheia do canal</div>
+                <div className="text-xl font-bold tabular-nums">{num(s.atingidos_pelo_canal)}</div>
+              </div>
+              <div className="rounded-lg bg-white/15 px-3 py-2">
+                <div className="opacity-80">pelos arroios (chuva)</div>
+                <div className="text-xl font-bold tabular-nums">{num(s.atingidos_pelos_arroios)}</div>
+              </div>
             </div>
           </div>
 
@@ -234,7 +172,7 @@ export default function Sala({
                       <span className="flex items-start gap-1.5">
                         <AlertTriangle size={14} className="mt-0.5 shrink-0 text-red-600" />
                         <span>
-                          <b>{e.nome}</b> <span className="text-slate-500">· {TIPO_EQ[e.tipo]}</span>
+                          <b>{e.nome}</b> <span className="text-slate-500">· {TIPO_EQ[e.tipo]} · {e.causa === 'arroio' ? 'arroio' : 'canal'}</span>
                         </span>
                       </span>
                       <span className="shrink-0 tabular-nums text-red-700">{dec(e.lamina_estimada_m, 1)} m</span>
@@ -289,6 +227,38 @@ export default function Sala({
           </p>
         </div>
       )}
+      <div className="mt-2 border-t border-slate-200 pt-4">
+        <h3 className="mb-3 text-lg font-bold text-slate-900">Acompanhamento diário</h3>
+        <div className="flex flex-col gap-4">
+      <PainelHoje hoje={hoje} compacto />
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex items-center gap-2 font-bold">
+          <Gauge size={18} /> Registrar a leitura de hoje
+        </div>
+        <p className="mt-1 text-sm text-slate-600">Nível do Canal São Gonçalo lido na régua. Vira o cenário "Hoje" para toda a população.</p>
+        <div className="mt-2 flex gap-2">
+          <input
+            value={leitura}
+            onChange={(e) => setLeitura(e.target.value)}
+            inputMode="decimal"
+            placeholder="ex.: 1,20"
+            className="w-28 rounded-xl border-2 border-slate-300 px-3 py-2 outline-none focus:border-escudo"
+            aria-label="Nível do canal em metros"
+          />
+          <span className="self-center text-slate-500">m</span>
+          <button
+            onClick={registrar}
+            disabled={salvando || !leitura}
+            className="ml-auto rounded-xl bg-escudo px-4 py-2 font-semibold text-white disabled:opacity-40"
+          >
+            {salvando ? 'Salvando…' : 'Registrar'}
+          </button>
+        </div>
+      </div>
+
+        </div>
+      </div>
     </div>
   )
 }

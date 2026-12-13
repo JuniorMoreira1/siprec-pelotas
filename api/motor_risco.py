@@ -2,8 +2,13 @@
 
 Modelo de inundação "banheira" sobre o MDT 50 cm (2015): um domicílio é atingido quando a
 cota do terreno fica abaixo do nível do canal informado no cenário e ele não está protegido
-pelo dique (ou o dique falha). É uma simplificação: não considera vento, chuva local,
-drenagem nem o tempo de propagação. A IA nunca altera o resultado deste módulo.
+pelo dique (ou o dique falha).
+
+Chuva local (mm em até 3 dias): os arroios, sangas e canais da cidade sobem. A subida estimada
+é linear a partir de 60 mm (1 m a cada 100 mm, até 2 m) e atinge as casas a até 150 m de um
+arroio cuja altura acima dele é menor que a subida. Parâmetros preliminares, a calibrar com a
+Defesa Civil. Em 2024 a maior chuva de 3 dias em Pelotas foi de ~130 mm (27 a 29/04).
+A IA nunca altera o resultado deste módulo.
 """
 from __future__ import annotations
 
@@ -19,6 +24,16 @@ TAXA_ABRIGO_PUBLICO = 0.34      # 2024: ~683 em abrigos de ~2.000 fora de casa (
 
 TIPOS_HISTORICO_LOCAL = {"retorno_esgoto", "banhado", "drenagem"}
 
+CHUVA_INICIO_MM = 60      # abaixo disso os arroios não transbordam
+CHUVA_MM_POR_METRO = 100  # cada 100 mm a mais sobe ~1 m o arroio
+SUBIDA_MAX_M = 2.0
+ARROIO_RAIO_M = 150
+CHUVA_DRENAGEM_MM = 50    # a partir daqui voltam os problemas de drenagem/esgoto registrados em 2024
+
+
+def subida_arroio(chuva_mm: float) -> float:
+    return float(np.clip((chuva_mm - CHUVA_INICIO_MM) / CHUVA_MM_POR_METRO, 0, SUBIDA_MAX_M))
+
 TEXTO_TIPO_2024 = {
     "avanco_agua": "avanço da lagoa/canal",
     "retorno_esgoto": "retorno de esgoto pela tubulação",
@@ -33,10 +48,17 @@ TEXTO_TIPO_2024 = {
 class Cenario:
     nivel_m: float = 3.13      # nível do Canal São Gonçalo (pico de maio/2024)
     dique_falha: bool = False
+    chuva_mm: float = 0.0      # chuva em Pelotas em até 3 dias
 
     def descricao(self) -> str:
         d = "com falha no dique" if self.dique_falha else "com o dique funcionando"
-        return f"Canal São Gonçalo a {self.nivel_m:.2f} m, {d}".replace(".", ",")
+        if self.nivel_m < 0.5:
+            txt = "Sem cheia do canal"
+        else:
+            txt = f"Canal São Gonçalo a {self.nivel_m:.2f} m, {d}".replace(".", ",")
+        if self.chuva_mm > 0:
+            txt += f", e {self.chuva_mm:.0f} mm de chuva em Pelotas"
+        return txt
 
 
 def _protegido(dentro_dique, cenario: Cenario):
@@ -77,7 +99,34 @@ def avaliar(dom: dict, cenario: Cenario) -> dict:
             motivos.append(f"O terreno está a {cota:.2f} m, menos de 50 cm acima do nível simulado.")
         else:
             nivel = "BAIXO"
-            motivos.append(f"O terreno está a {cota:.2f} m, acima do nível simulado de {cenario.nivel_m:.2f} m.")
+            if cenario.nivel_m >= 0.5:
+                motivos.append(f"O terreno está a {cota:.2f} m, acima do nível simulado de {cenario.nivel_m:.2f} m.")
+            else:
+                motivos.append(f"Sem cheia do canal neste cenário (terreno a {cota:.2f} m).")
+
+    # Chuva local: subida dos arroios
+    sub = subida_arroio(cenario.chuva_mm)
+    alt = dom.get("altura_arroio_m")
+    dist = dom.get("arroio_dist_m")
+    if sub > 0 and alt is not None and not (isinstance(alt, float) and np.isnan(alt)) and dist is not None and dist <= ARROIO_RAIO_M:
+        lam_a = round(sub - alt, 2)
+        nome = dom.get("arroio_nome") or "um arroio"
+        if lam_a > 0:
+            n_a = "CRITICO" if lam_a >= LAMINA_CRITICA_M else "ATENCAO"
+            motivos.append(
+                f"Com {cenario.chuva_mm:.0f} mm de chuva, o {nome} ({dist} m daqui) pode subir ~{sub:.1f} m "
+                f"e a casa está só {max(alt, 0):.1f} m acima dele (lâmina estimada de {lam_a:.2f} m)."
+            )
+            if nivel in ("BAIXO", "SEM_DADO") or (nivel == "ATENCAO" and n_a == "CRITICO"):
+                nivel = n_a
+            lamina = max(lamina or 0, lam_a)
+        elif lam_a > -MARGEM_ATENCAO_M:
+            motivos.append(f"Com {cenario.chuva_mm:.0f} mm de chuva, o {nome} ({dist} m daqui) pode chegar perto da casa.")
+            if nivel == "BAIXO":
+                nivel = "ATENCAO"
+    if tipo in TIPOS_HISTORICO_LOCAL and cenario.chuva_mm >= CHUVA_DRENAGEM_MM and nivel == "BAIXO":
+        nivel = "ATENCAO"
+        motivos.append(f"Com {cenario.chuva_mm:.0f} mm de chuva, o problema de 2024 ({TEXTO_TIPO_2024[tipo]}) pode se repetir.")
 
     if tipo:
         motivos.append(f"Em 2024 a área foi atingida por {TEXTO_TIPO_2024.get(tipo, tipo)}.")
@@ -94,11 +143,28 @@ def avaliar(dom: dict, cenario: Cenario) -> dict:
     return {"nivel_alerta": nivel, "motivos": motivos, "lamina_estimada_m": lamina}
 
 
-def atingidos(df: pd.DataFrame, cenario: Cenario) -> pd.Series:
-    """Máscara vetorizada dos domicílios atingidos pela água no cenário."""
-    abaixo = df["cota"] < cenario.nivel_m
+def lamina_canal(df: pd.DataFrame, cenario: Cenario) -> pd.Series:
     protegido = (df["dentro_dique"] == True) & (not cenario.dique_falha)  # noqa: E712
-    return (abaixo & ~protegido).fillna(False)
+    lam = cenario.nivel_m - df["cota"]
+    return lam.where((lam > 0) & ~protegido)
+
+
+def lamina_arroio(df: pd.DataFrame, cenario: Cenario) -> pd.Series:
+    sub = subida_arroio(cenario.chuva_mm)
+    if sub <= 0 or "altura_arroio_m" not in df:
+        return pd.Series(np.nan, index=df.index)
+    lam = sub - df["altura_arroio_m"].astype(float)
+    return lam.where((lam > 0) & (df["arroio_dist_m"] <= ARROIO_RAIO_M))
+
+
+def laminas(df: pd.DataFrame, cenario: Cenario) -> pd.DataFrame:
+    return pd.DataFrame({"canal": lamina_canal(df, cenario), "arroio": lamina_arroio(df, cenario)})
+
+
+def atingidos(df: pd.DataFrame, cenario: Cenario) -> pd.Series:
+    """Máscara vetorizada dos domicílios atingidos pela água (canal ou arroios) no cenário."""
+    lam = laminas(df, cenario)
+    return lam.notna().any(axis=1)
 
 
 CAPACIDADE_POR_VAGA = 0.5   # pernoite: metade das vagas escolares (sala de aula vira dormitório)
@@ -143,9 +209,12 @@ def situacao(
     destino: np.ndarray | None = None,
 ) -> dict:
     """Painel da Sala de Situação para um cenário."""
-    m = atingidos(df, cenario)
-    lamina = (cenario.nivel_m - df["cota"]).where(m)
+    lam = laminas(df, cenario)
+    m = lam.notna().any(axis=1)
+    lamina = lam.max(axis=1)
     criticos = int((lamina >= LAMINA_CRITICA_M).sum())
+    por_arroio = int(lam["arroio"].notna().sum())
+    por_canal = int(lam["canal"].notna().sum())
     dependem_dique = int(((df["cota"] < cenario.nivel_m) & (df["dentro_dique"] == True)).fillna(False).sum())  # noqa: E712
     total = int(m.sum())
 
@@ -167,8 +236,14 @@ def situacao(
         if cota is None:
             continue
         protegido = e.get("dentro_dique") is True and not cenario.dique_falha
-        if cota < cenario.nivel_m and not protegido:
-            eq_atingidos.append({**e, "lamina_estimada_m": round(cenario.nivel_m - cota, 2)})
+        lam_c = cenario.nivel_m - cota if (cota < cenario.nivel_m and not protegido) else 0
+        alt, dist = e.get("altura_arroio_m"), e.get("arroio_dist_m")
+        sub = subida_arroio(cenario.chuva_mm)
+        lam_a = sub - alt if (alt is not None and dist is not None and dist <= ARROIO_RAIO_M and sub > alt) else 0
+        if max(lam_c, lam_a) > 0:
+            eq_atingidos.append(
+                {**e, "lamina_estimada_m": round(max(lam_c, lam_a), 2), "causa": "arroio" if lam_a > lam_c else "canal"}
+            )
 
     # Demanda por abrigo: alocação com capacidade (ou mais próximo, se não houver alocação).
     if abrigos is not None and destino is not None:
@@ -203,8 +278,16 @@ def situacao(
     superlotados = sum(1 for a in abrigos if (a["ocupacao"] or 0) > 1)
 
     return {
-        "cenario": {"nivel_m": cenario.nivel_m, "dique_falha": cenario.dique_falha, "descricao": cenario.descricao()},
+        "cenario": {
+            "nivel_m": cenario.nivel_m,
+            "dique_falha": cenario.dique_falha,
+            "chuva_mm": cenario.chuva_mm,
+            "descricao": cenario.descricao(),
+        },
         "domicilios_atingidos": total,
+        "atingidos_pelo_canal": por_canal,
+        "atingidos_pelos_arroios": por_arroio,
+        "subida_arroios_m": round(subida_arroio(cenario.chuva_mm), 2),
         "domicilios_criticos": criticos,
         "pessoas_estimadas": int(round(total * MORADORES_POR_DOMICILIO)),
         "pessoas_em_abrigo_publico": int(round(total * MORADORES_POR_DOMICILIO * TAXA_ABRIGO_PUBLICO)),
@@ -221,5 +304,6 @@ def situacao(
             "capacidade_padrao_sem_cadastro": CAPACIDADE_PADRAO,
             "alocacao": "Gulosa por distância com limite de capacidade (10 abrigos seguros mais próximos).",
             "modelo": "Banheira sobre MDT 50 cm (2015): cota do terreno < nível do canal, respeitando o dique.",
+            "modelo_chuva": "Arroios sobem 1 m a cada 100 mm acima de 60 mm (máx. 2 m); atinge casas a até 150 m e abaixo dessa subida. Parâmetros a calibrar com a Defesa Civil.",
         },
     }

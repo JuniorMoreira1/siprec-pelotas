@@ -13,18 +13,11 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { Cenario, Diagnostico, ResultadoBusca } from './api'
+import type { Cenario, Diagnostico, Hoje, ResultadoBusca } from './api'
+import Simulador from './Simulador'
 import { api, dec, metros, num } from './api'
 
 export const CHAVE_PASSAPORTE = 'escudo:passaporte'
-
-export type Preset = { id: string; rotulo: string; detalhe: string; c: Cenario }
-
-export const PRESETS: Preset[] = [
-  { id: 'moderada', rotulo: 'Cheia moderada', detalhe: 'canal a 2,0 m', c: { nivel_m: 2.0, dique_falha: false } },
-  { id: '2024', rotulo: 'Cheia igual a maio/2024', detalhe: 'canal a 3,13 m', c: { nivel_m: 3.13, dique_falha: false } },
-  { id: 'falha', rotulo: 'Maio/2024 com falha no dique', detalhe: 'pior cenário', c: { nivel_m: 3.13, dique_falha: true } },
-]
 
 const EXEMPLOS: ResultadoBusca[] = [
   { cod_unico: 73823257, endereco: 'Rua Aureo Carlos P Dos Santos, 676', localidade: 'Laranjal', lat: -31.77, lon: -52.24 },
@@ -187,9 +180,9 @@ export default function Morador({
   onCenario,
   onEscolher,
   onLimpar,
-  presets,
+  hoje,
 }: {
-  presets: Preset[]
+  hoje: Hoje | null
   diag: Diagnostico | null
   carregando: boolean
   iaPensando: boolean
@@ -207,8 +200,6 @@ export default function Morador({
     localStorage.setItem(CHAVE_PASSAPORTE, JSON.stringify({ ...diag, gerado_em: new Date().toISOString() }))
     window.open('/?passaporte=1', '_blank')
   }
-
-  const presetAtual = presets.find((p) => p.c.nivel_m === cenario.nivel_m && p.c.dique_falha === cenario.dique_falha)
 
   if (!diag && !carregando) {
     return (
@@ -282,25 +273,10 @@ export default function Morador({
           </div>
         </div>
         <p className="mt-3 text-lg leading-snug">{v.frase(diag)}</p>
-        <label className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-black/15 px-3 py-2 text-sm">
-          <span className="opacity-90">Simulação:</span>
-          <select
-            value={presetAtual?.id ?? ''}
-            onChange={(e) => {
-              const p = presets.find((x) => x.id === e.target.value)
-              if (p) onCenario(p.c)
-            }}
-            className="rounded-md bg-white/95 px-2 py-1 font-semibold text-slate-900"
-          >
-            {!presetAtual && <option value="">Canal a {dec(cenario.nivel_m)} m</option>}
-            {presets.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.rotulo} ({p.detalhe})
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="mt-3 rounded-xl bg-black/15 px-3 py-2 text-sm">Simulação: {diag.cenario.descricao}.</div>
       </div>
+
+      <Simulador cenario={cenario} onCenario={onCenario} hoje={hoje} />
 
       <CartaoIA titulo="Por que este risco?" texto={diag.orientacao.diagnostico} fonte={diag.orientacao.fonte} pensando={iaPensando} />
 

@@ -58,7 +58,7 @@ class Base:
         self._alocacoes: dict = {}
 
     def alocacao(self, cen: Cenario) -> tuple[np.ndarray, np.ndarray]:
-        chave = (round(cen.nivel_m, 2), cen.dique_falha)
+        chave = (round(cen.nivel_m, 2), cen.dique_falha, round(cen.chuva_mm))
         if chave not in self._alocacoes:
             m = atingidos(self.df, cen).to_numpy()
             self._alocacoes[chave] = alocar_abrigos(m, self.viz_idx, self.viz_dist, self.abrigos)
@@ -150,7 +150,8 @@ class PedidoDiagnostico(BaseModel):
     cod_unico: int | None = None
     lat: float | None = None
     lon: float | None = None
-    nivel_m: float = Field(3.13, ge=0.5, le=6.0)
+    nivel_m: float = Field(3.13, ge=0, le=6.0)
+    chuva_mm: float = Field(0, ge=0, le=600)
     dique_falha: bool = False
     usar_ia: bool = True
 
@@ -171,7 +172,7 @@ def diagnostico(p: PedidoDiagnostico):
         raise HTTPException(422, "Informe cod_unico ou lat/lon.")
 
     dom = _registro(i)
-    cen = Cenario(nivel_m=p.nivel_m, dique_falha=p.dique_falha)
+    cen = Cenario(nivel_m=p.nivel_m, dique_falha=p.dique_falha, chuva_mm=p.chuva_mm)
     av = avaliar(dom, cen)
     abrigo = b.eq_por_id.get(dom.get("abrigo_id"))
     destino, dist = b.alocacao(cen)
@@ -190,6 +191,7 @@ def diagnostico(p: PedidoDiagnostico):
         "faixa_decreto_7072": dom.get("faixa_decreto"),
         "historico_2024_tipo": dom.get("tipo_2024"),
         "historico_2024_area": dom.get("alagado_2024"),
+        "arroio_mais_proximo": {"nome": dom.get("arroio_nome"), "distancia_m": dom.get("arroio_dist_m"), "altura_acima_m": dom.get("altura_arroio_m")},
         "abrigo": {"nome": abrigo["nome"], "endereco": abrigo["endereco"], "distancia_m": dom.get("abrigo_dist_m")} if abrigo else None,
         "ubs": {"nome": ubs["nome"], "endereco": ubs["endereco"], "distancia_m": dom.get("ubs_dist_m")} if ubs else None,
     }
@@ -202,7 +204,7 @@ def diagnostico(p: PedidoDiagnostico):
 
     return {
         "domicilio": dom,
-        "cenario": {"nivel_m": cen.nivel_m, "dique_falha": cen.dique_falha, "descricao": cen.descricao()},
+        "cenario": {"nivel_m": cen.nivel_m, "dique_falha": cen.dique_falha, "chuva_mm": cen.chuva_mm, "descricao": cen.descricao()},
         **av,
         "abrigo": abrigo,
         "ubs": ubs,
@@ -212,9 +214,9 @@ def diagnostico(p: PedidoDiagnostico):
 
 
 @app.get("/api/situacao")
-def sala_situacao(nivel_m: float = Query(3.13, ge=0.5, le=6.0), dique_falha: bool = False):
+def sala_situacao(nivel_m: float = Query(3.13, ge=0, le=6.0), dique_falha: bool = False, chuva_mm: float = Query(0, ge=0, le=600)):
     b = base()
-    cen = Cenario(nivel_m=nivel_m, dique_falha=dique_falha)
+    cen = Cenario(nivel_m=nivel_m, dique_falha=dique_falha, chuva_mm=chuva_mm)
     destino, _ = b.alocacao(cen)
     return situacao(b.df, b.equipamentos, cen, b.abrigos, destino)
 
@@ -223,9 +225,9 @@ _clima_cache: dict = {}
 
 
 @app.get("/api/boletim")
-def api_boletim(nivel_m: float = Query(3.13, ge=0.5, le=6), dique_falha: bool = False):
+def api_boletim(nivel_m: float = Query(3.13, ge=0, le=6), dique_falha: bool = False, chuva_mm: float = Query(0, ge=0, le=600)):
     """Boletim do cenário para o gestor, escrito pela IA a partir dos números do motor de regras."""
-    return gerar_boletim(sala_situacao(nivel_m, dique_falha))
+    return gerar_boletim(sala_situacao(nivel_m, dique_falha, chuva_mm))
 
 
 @app.get("/api/ia")

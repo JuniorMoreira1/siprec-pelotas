@@ -3,6 +3,7 @@ export type Nivel = 'CRITICO' | 'ATENCAO' | 'BAIXO' | 'SEM_DADO'
 export interface Cenario {
   nivel_m: number
   dique_falha: boolean
+  chuva_mm: number
 }
 
 export interface Equipamento {
@@ -82,12 +83,15 @@ export interface AbrigoDemanda {
 export interface Situacao {
   cenario: Cenario & { descricao: string }
   domicilios_atingidos: number
+  atingidos_pelo_canal: number
+  atingidos_pelos_arroios: number
+  subida_arroios_m: number
   domicilios_criticos: number
   pessoas_estimadas: number
   pessoas_em_abrigo_publico: number
   domicilios_que_dependem_do_dique: number
   por_microrregiao: { codigo: string; nome: string; domicilios: number }[]
-  equipamentos_atingidos: (Equipamento & { lamina_estimada_m: number })[]
+  equipamentos_atingidos: (Equipamento & { lamina_estimada_m: number; causa: 'canal' | 'arroio' })[]
   abrigos: AbrigoDemanda[]
   abrigos_superlotados: number
   pessoas_sem_vaga: number
@@ -144,9 +148,9 @@ export const api = {
       body: JSON.stringify({ ...alvo, ...c, usar_ia }),
     }).then(json<Diagnostico>),
   situacao: (c: Cenario) =>
-    fetch(`/api/situacao?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}`).then(json<Situacao>),
+    fetch(`/api/situacao?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}&chuva_mm=${c.chuva_mm}`).then(json<Situacao>),
   clima: () => fetch('/api/clima').then(json<Clima>),
-  boletim: (c: Cenario) => fetch(`/api/boletim?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}`).then(json<Boletim>),
+  boletim: (c: Cenario) => fetch(`/api/boletim?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}&chuva_mm=${c.chuva_mm}`).then(json<Boletim>),
   hoje: () => fetch('/api/hoje').then(json<Hoje>),
   registrarNivel: (nivel_m: number) =>
     fetch('/api/hoje/nivel', {

@@ -29,7 +29,7 @@ export default function Passaporte() {
   // Com ?cod= e internet, atualiza o passaporte; sem internet, mantém o que está salvo.
   useEffect(() => {
     if (!cod) return
-    const cen = { nivel_m: Number(params.get('nivel') ?? 3.13), dique_falha: params.get('dique') === 'falha' }
+    const cen = { nivel_m: Number(params.get('nivel') ?? 3.13), dique_falha: params.get('dique') === 'falha', chuva_mm: Number(params.get('chuva') ?? 130) }
     api
       .diagnostico({ cod_unico: Number(cod) }, cen)
       .then((d) => {
@@ -47,7 +47,7 @@ export default function Passaporte() {
   }
   const d = p.domicilio
   const info = NIVEL_INFO[p.nivel_alerta]
-  const link = `${window.location.origin}/?passaporte=1&cod=${d.cod_unico}&nivel=${p.cenario.nivel_m}${p.cenario.dique_falha ? '&dique=falha' : ''}`
+  const link = `${window.location.origin}/?passaporte=1&cod=${d.cod_unico}&nivel=${p.cenario.nivel_m}&chuva=${p.cenario.chuva_mm ?? 0}${p.cenario.dique_falha ? "&dique=falha" : ""}`
   const pontos: L.LatLngExpression[] = [[d.lat, d.lon]]
   if (p.abrigo) pontos.push([p.abrigo.lat, p.abrigo.lon])
   const limites = L.latLngBounds(pontos).pad(0.3)

@@ -15,12 +15,13 @@ import {
 import type { Diagnostico, Equipamento, Situacao } from './api'
 import { NIVEL_INFO, TIPO_EQ, dec, num } from './api'
 
-export type Camada = 'cota02' | 'cota24' | 'alagadas' | 'risco' | 'abrigos' | 'ubs'
+export type Camada = 'cota02' | 'cota24' | 'alagadas' | 'arroios' | 'risco' | 'abrigos' | 'ubs'
 
 export const CAMADAS: { id: Camada; rotulo: string; cor: string; forma: 'area' | 'ponto' | 'linha' }[] = [
   { id: 'cota02', rotulo: 'Terreno muito baixo (0 a 2 m)', cor: '#f97316', forma: 'area' },
   { id: 'cota24', rotulo: 'Terreno baixo (2 a 4 m)', cor: '#facc15', forma: 'area' },
   { id: 'alagadas', rotulo: 'Alagou em maio/2024', cor: '#3b82f6', forma: 'area' },
+  { id: 'arroios', rotulo: 'Arroios, sangas e canais', cor: '#0284c7', forma: 'linha' },
   { id: 'risco', rotulo: 'Mapa de risco de 07/05/2024', cor: '#dc2626', forma: 'linha' },
   { id: 'abrigos', rotulo: 'Escolas-abrigo seguras', cor: '#059669', forma: 'ponto' },
   { id: 'ubs', rotulo: 'Postos de saúde (UBS)', cor: '#7c3aed', forma: 'ponto' },
@@ -40,7 +41,7 @@ function Legenda({ visiveis, onAlternar, modo }: { visiveis: Set<Camada>; onAlte
               <input type="checkbox" checked={visiveis.has(c.id)} onChange={() => onAlternar?.(c.id)} className="h-3.5 w-3.5" />
               <span
                 className={`inline-block h-3.5 w-3.5 shrink-0 ${c.forma === 'ponto' ? 'rounded-full' : 'rounded-sm'}`}
-                style={c.forma === 'linha' ? { border: `2px solid ${c.cor}` } : { background: c.cor, opacity: c.forma === 'area' ? 0.7 : 1 }}
+                style={c.forma === 'linha' ? { border: `2px solid ${c.cor}`, borderRadius: c.id === 'arroios' ? 0 : undefined, height: c.id === 'arroios' ? 3 : undefined } : { background: c.cor, opacity: c.forma === 'area' ? 0.7 : 1 }}
               />
               <span className={visiveis.has(c.id) ? '' : 'text-slate-400'}>{c.rotulo}</span>
             </label>
@@ -115,6 +116,7 @@ export default function Mapa({
   const cotas = useGeo('cotas_decreto')
   const alagadas = useGeo('alagadas_2024')
   const risco = useGeo('risco_0705')
+  const arroios = useGeo('arroios')
   const abrigos = equipamentos.filter((e) => e.seguro && e.tipo.startsWith('escola'))
   const ubs = equipamentos.filter((e) => e.tipo === 'ubs')
 
@@ -161,6 +163,14 @@ export default function Mapa({
             fillOpacity: 0.05,
           })}
           interactive={false}
+        />
+      )}
+      {arroios && visiveis.has('arroios') && (
+        <GeoJSON
+          key="arroios"
+          data={arroios}
+          style={{ color: '#0284c7', weight: 2, opacity: 0.8 }}
+          onEachFeature={(f, layer) => layer.bindTooltip(String(f.properties?.nome ?? ''), { sticky: true })}
         />
       )}
       {alagadas && visiveis.has('alagadas') && (

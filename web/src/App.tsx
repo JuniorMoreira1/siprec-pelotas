@@ -5,8 +5,8 @@ import { api } from './api'
 import Inicio from './Inicio'
 import type { Camada } from './Mapa'
 import Mapa from './Mapa'
-import type { Preset } from './Morador'
-import Morador, { PRESETS } from './Morador'
+import Morador from './Morador'
+import { EXEMPLO_2024 } from './Simulador'
 import Passaporte from './Passaporte'
 import Sala from './Sala'
 
@@ -21,20 +21,24 @@ export default function App() {
       codInicial={params.get('cod')}
       telaInicial={aba === 'defesa' ? 'defesa' : aba === 'morador' || params.get('cod') ? 'morador' : 'inicio'}
       cenarioInicial={
-        params.get('nivel') || params.get('dique')
-          ? { nivel_m: Number(params.get('nivel') ?? 3.13), dique_falha: params.get('dique') === 'falha' }
+        params.get('nivel') || params.get('dique') || params.get('chuva')
+          ? {
+              nivel_m: Number(params.get('nivel') ?? EXEMPLO_2024.nivel_m),
+              dique_falha: params.get('dique') === 'falha',
+              chuva_mm: Number(params.get('chuva') ?? EXEMPLO_2024.chuva_mm),
+            }
           : null
       }
     />
   )
 }
 
-const CAMADAS_MORADOR = new Set<Camada>(['cota02', 'cota24', 'alagadas', 'abrigos'])
-const CAMADAS_DEFESA = new Set<Camada>(['cota02', 'cota24', 'alagadas'])
+const CAMADAS_MORADOR = new Set<Camada>(['cota02', 'cota24', 'alagadas', 'arroios', 'abrigos'])
+const CAMADAS_DEFESA = new Set<Camada>(['cota02', 'cota24', 'alagadas', 'arroios'])
 
 function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: string | null; telaInicial: Tela; cenarioInicial: Cenario | null }) {
   const [tela, setTela] = useState<Tela>(telaInicial)
-  const [cenario, setCenario] = useState<Cenario>(cenarioInicial ?? PRESETS[1].c)
+  const [cenario, setCenario] = useState<Cenario>(cenarioInicial ?? EXEMPLO_2024)
   const [hoje, setHoje] = useState<Hoje | null>(null)
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([])
   const [visiveis, setVisiveis] = useState<Set<Camada>>(telaInicial === 'defesa' ? CAMADAS_DEFESA : CAMADAS_MORADOR)
@@ -50,32 +54,13 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
   useEffect(() => {
     fetch('/data/equipamentos.json').then((r) => r.json()).then(setEquipamentos).catch(() => {})
     api.ia().then(setIa).catch(() => {})
-    carregarHoje(!cenarioInicial)
+    carregarHoje()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Com leitura registrada pela Defesa Civil, o cenário padrão passa a ser o de hoje.
-  function carregarHoje(aplicarCenario: boolean) {
-    api
-      .hoje()
-      .then((h) => {
-        setHoje(h)
-        if (aplicarCenario && h.nivel_canal) setCenario({ nivel_m: h.nivel_canal.nivel_m, dique_falha: false })
-      })
-      .catch(() => {})
+  function carregarHoje() {
+    api.hoje().then(setHoje).catch(() => {})
   }
-
-  const presets: Preset[] = hoje?.nivel_canal
-    ? [
-        {
-          id: 'hoje',
-          rotulo: 'Hoje',
-          detalhe: `canal medido a ${hoje.nivel_canal.nivel_m.toFixed(2).replace('.', ',')} m`,
-          c: { nivel_m: hoje.nivel_canal.nivel_m, dique_falha: false },
-        },
-        ...PRESETS,
-      ]
-    : PRESETS
 
   // 1) resposta imediata das regras; 2) a IA reescreve a explicação quando ficar pronta.
   useEffect(() => {
@@ -191,10 +176,10 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
                 onCenario={setCenario}
                 onEscolher={escolher}
                 onLimpar={() => setAlvo(null)}
-                presets={presets}
+                hoje={hoje}
               />
             ) : (
-              <Sala situacao={situacao} carregando={carregandoSala} cenario={cenario} onCenario={setCenario} presets={presets} hoje={hoje} onNivelRegistrado={() => carregarHoje(true)} />
+              <Sala situacao={situacao} carregando={carregandoSala} cenario={cenario} onCenario={setCenario} hoje={hoje} onNivelRegistrado={carregarHoje} />
             )}
           </aside>
           <section className="relative min-h-0 flex-1">
