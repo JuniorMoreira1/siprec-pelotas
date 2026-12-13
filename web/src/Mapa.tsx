@@ -17,14 +17,51 @@ import { NIVEL_INFO, TIPO_EQ, dec, num } from './api'
 
 export type Camada = 'cota02' | 'cota24' | 'alagadas' | 'risco' | 'abrigos' | 'ubs'
 
-export const CAMADAS: { id: Camada; rotulo: string; cor: string }[] = [
-  { id: 'cota02', rotulo: 'Cota 0–2 m (Decreto 7.072)', cor: '#f97316' },
-  { id: 'cota24', rotulo: 'Cota 2–4 m (Decreto 7.072)', cor: '#facc15' },
-  { id: 'alagadas', rotulo: 'Alagado em maio/2024', cor: '#2563eb' },
-  { id: 'risco', rotulo: 'Mapa de risco 07/05/2024', cor: '#dc2626' },
-  { id: 'abrigos', rotulo: 'Escolas em terreno seguro', cor: '#059669' },
-  { id: 'ubs', rotulo: 'UBS', cor: '#7c3aed' },
+export const CAMADAS: { id: Camada; rotulo: string; cor: string; forma: 'area' | 'ponto' | 'linha' }[] = [
+  { id: 'cota02', rotulo: 'Terreno muito baixo (0 a 2 m)', cor: '#f97316', forma: 'area' },
+  { id: 'cota24', rotulo: 'Terreno baixo (2 a 4 m)', cor: '#facc15', forma: 'area' },
+  { id: 'alagadas', rotulo: 'Alagou em maio/2024', cor: '#3b82f6', forma: 'area' },
+  { id: 'risco', rotulo: 'Mapa de risco de 07/05/2024', cor: '#dc2626', forma: 'linha' },
+  { id: 'abrigos', rotulo: 'Escolas-abrigo seguras', cor: '#059669', forma: 'ponto' },
+  { id: 'ubs', rotulo: 'Postos de saúde (UBS)', cor: '#7c3aed', forma: 'ponto' },
 ]
+
+function Legenda({ visiveis, onAlternar, modo }: { visiveis: Set<Camada>; onAlternar?: (c: Camada) => void; modo: 'morador' | 'defesa' }) {
+  const [aberta, setAberta] = useState(true)
+  return (
+    <div className="absolute bottom-6 left-3 z-[1000] w-72 rounded-xl bg-white/95 p-3 text-sm shadow-lg">
+      <button onClick={() => setAberta((v) => !v)} className="flex w-full items-center justify-between font-bold">
+        Legenda do mapa <span className="text-xs text-slate-400">{aberta ? 'ocultar' : 'mostrar'}</span>
+      </button>
+      {aberta && (
+        <div className="mt-2 space-y-1">
+          {CAMADAS.map((c) => (
+            <label key={c.id} className="flex cursor-pointer items-center gap-2">
+              <input type="checkbox" checked={visiveis.has(c.id)} onChange={() => onAlternar?.(c.id)} className="h-3.5 w-3.5" />
+              <span
+                className={`inline-block h-3.5 w-3.5 shrink-0 ${c.forma === 'ponto' ? 'rounded-full' : 'rounded-sm'}`}
+                style={c.forma === 'linha' ? { border: `2px solid ${c.cor}` } : { background: c.cor, opacity: c.forma === 'area' ? 0.7 : 1 }}
+              />
+              <span className={visiveis.has(c.id) ? '' : 'text-slate-400'}>{c.rotulo}</span>
+            </label>
+          ))}
+          {modo === 'defesa' && (
+            <div className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-600">
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-3.5 w-3.5 rounded-full bg-emerald-600" />
+                <span className="inline-block h-3.5 w-3.5 rounded-full bg-amber-500" />
+                <span className="inline-block h-3.5 w-3.5 rounded-full bg-red-700" /> Abrigo: com folga, quase cheio, lotado
+              </div>
+              <div className="mt-1 flex items-center gap-2">
+                <span className="inline-block h-3.5 w-3.5 rounded-full border-[3px] border-red-700" /> UBS ou escola que vai alagar
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 type GJ = FeatureCollection
 
@@ -63,13 +100,17 @@ export default function Mapa({
   equipamentos,
   diag,
   situacao,
+  modo = 'morador',
   onClick,
+  onAlternar,
 }: {
   visiveis: Set<Camada>
   equipamentos: Equipamento[]
   diag: Diagnostico | null
   situacao?: Situacao | null
+  modo?: 'morador' | 'defesa'
   onClick?: (lat: number, lon: number) => void
+  onAlternar?: (c: Camada) => void
 }) {
   const cotas = useGeo('cotas_decreto')
   const alagadas = useGeo('alagadas_2024')
@@ -78,6 +119,13 @@ export default function Mapa({
   const ubs = equipamentos.filter((e) => e.tipo === 'ubs')
 
   return (
+    <div className="relative h-full w-full">
+    <Legenda visiveis={visiveis} onAlternar={onAlternar} modo={modo} />
+    {modo === 'morador' && !diag && (
+      <div className="pointer-events-none absolute left-1/2 top-4 z-[1000] -translate-x-1/2 rounded-full bg-escudo px-4 py-2 text-sm font-semibold text-white shadow-lg">
+        Toque na sua casa no mapa
+      </div>
+    )}
     <MapContainer center={[-31.765, -52.33]} zoom={13} className="h-full w-full" preferCanvas>
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -198,7 +246,7 @@ export default function Mapa({
           )}
           {diag.abrigo && (
             <CircleMarker center={[diag.abrigo.lat, diag.abrigo.lon]} radius={10} pathOptions={{ color: '#fff', weight: 2, fillColor: '#059669', fillOpacity: 1 }}>
-              <Tooltip permanent direction="top">Abrigo: {diag.abrigo.nome}</Tooltip>
+              <Tooltip permanent direction="top">Abrigo seguro</Tooltip>
             </CircleMarker>
           )}
           {diag.ubs && (
@@ -211,10 +259,11 @@ export default function Mapa({
             radius={11}
             pathOptions={{ color: '#fff', weight: 3, fillColor: NIVEL_INFO[diag.nivel_alerta].cor, fillOpacity: 1 }}
           >
-            <Tooltip permanent direction="top">{diag.domicilio.endereco}</Tooltip>
+            <Tooltip permanent direction="top">Sua casa</Tooltip>
           </CircleMarker>
         </>
       )}
     </MapContainer>
+    </div>
   )
 }

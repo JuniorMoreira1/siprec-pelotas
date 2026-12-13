@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from scipy.spatial import cKDTree
 
-from ia import gerar_orientacao, nome_provedor
+from ia import gerar_boletim, gerar_orientacao, nome_provedor
 from motor_risco import Cenario, alocar_abrigos, atingidos, avaliar, situacao
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -219,6 +219,19 @@ def sala_situacao(nivel_m: float = Query(3.13, ge=0.5, le=6.0), dique_falha: boo
 
 
 _clima_cache: dict = {}
+
+
+@app.get("/api/boletim")
+def api_boletim(nivel_m: float = Query(3.13, ge=0.5, le=6), dique_falha: bool = False):
+    """Boletim do cenário para o gestor, escrito pela IA a partir dos números do motor de regras."""
+    return gerar_boletim(sala_situacao(nivel_m, dique_falha))
+
+
+@app.get("/api/ia")
+def api_ia():
+    from ia import _provedor
+    p = _provedor()
+    return {"provedor": nome_provedor(), "modelo": p[1] if p else None}
 
 
 @app.get("/api/clima")

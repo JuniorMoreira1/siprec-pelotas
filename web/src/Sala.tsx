@@ -1,139 +1,254 @@
-import { AlertTriangle, Building2, Home, Loader2, ShieldAlert, Users } from 'lucide-react'
-import type { Situacao } from './api'
-import { TIPO_EQ, dec, num } from './api'
+import { AlertTriangle, Bot, Building2, CloudRain, Copy, Home, Loader2, ShieldAlert, Users } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import type { Boletim, Cenario, Clima, Situacao } from './api'
+import { TIPO_EQ, api, dec, num } from './api'
+import { CartaoIA, PRESETS } from './Morador'
 
 function Kpi({ icone, rotulo, valor, detalhe, destaque }: { icone: React.ReactNode; rotulo: string; valor: string; detalhe?: string; destaque?: boolean }) {
   return (
-    <div className={`rounded-xl border p-3 ${destaque ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-white'}`}>
-      <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+    <div className={`rounded-2xl border p-3 ${destaque ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-white'}`}>
+      <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
         {icone} {rotulo}
       </div>
-      <div className={`text-2xl font-extrabold tabular-nums ${destaque ? 'text-red-700' : 'text-slate-900'}`}>{valor}</div>
+      <div className={`mt-0.5 text-2xl font-extrabold tabular-nums ${destaque ? 'text-red-700' : 'text-slate-900'}`}>{valor}</div>
       {detalhe && <div className="text-xs text-slate-500">{detalhe}</div>}
     </div>
   )
 }
 
-export default function Sala({ situacao, carregando }: { situacao: Situacao | null; carregando: boolean }) {
-  if (!situacao) {
-    return (
-      <div className="flex items-center gap-2 p-4 text-slate-600">
-        <Loader2 className="animate-spin" size={18} /> Calculando cenário…
-      </div>
-    )
+function Secao({ titulo, children, aberta = false }: { titulo: string; children: React.ReactNode; aberta?: boolean }) {
+  return (
+    <details open={aberta} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <summary className="cursor-pointer text-base font-bold">{titulo}</summary>
+      <div className="mt-3">{children}</div>
+    </details>
+  )
+}
+
+export default function Sala({
+  situacao,
+  carregando,
+  cenario,
+  onCenario,
+}: {
+  situacao: Situacao | null
+  carregando: boolean
+  cenario: Cenario
+  onCenario: (c: Cenario) => void
+}) {
+  const [nivel, setNivel] = useState(cenario.nivel_m)
+  const [clima, setClima] = useState<Clima | null>(null)
+  const [boletim, setBoletim] = useState<Boletim | null>(null)
+  const [gerando, setGerando] = useState(false)
+  const [copiado, setCopiado] = useState(false)
+
+  useEffect(() => setNivel(cenario.nivel_m), [cenario.nivel_m])
+  useEffect(() => setBoletim(null), [cenario.nivel_m, cenario.dique_falha])
+  useEffect(() => {
+    api.clima().then(setClima).catch(() => {})
+  }, [])
+
+  const gerarBoletim = () => {
+    setGerando(true)
+    api
+      .boletim(cenario)
+      .then(setBoletim)
+      .catch(() => setBoletim(null))
+      .finally(() => setGerando(false))
   }
+
   const s = situacao
-  const maxMicro = Math.max(1, ...s.por_microrregiao.map((m) => m.domicilios))
+  const maxMicro = s ? Math.max(1, ...s.por_microrregiao.map((m) => m.domicilios)) : 1
 
   return (
-    <div className={`flex h-full flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0 ${carregando ? 'opacity-60' : ''}`}>
+    <div className="flex h-full flex-col gap-4 overflow-y-auto p-4 md:p-5 [&>*]:shrink-0">
       <div>
-        <h2 className="text-lg font-bold text-escudo">Sala de Situação</h2>
-        <p className="text-sm text-slate-600">{s.cenario.descricao}. Os números se atualizam ao mudar o cenário.</p>
+        <h2 className="text-2xl font-extrabold text-slate-900">Sala de Situação</h2>
+        <p className="text-slate-600">Simule a cheia e veja o impacto antes que ela aconteça.</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Kpi icone={<Home size={14} />} rotulo="Domicílios atingidos" valor={num(s.domicilios_atingidos)} detalhe={`${num(s.domicilios_criticos)} com mais de 50 cm de água`} destaque />
-        <Kpi icone={<Users size={14} />} rotulo="Pessoas atingidas (est.)" valor={num(s.pessoas_estimadas)} detalhe={`${num(s.pessoas_em_abrigo_publico)} devem buscar abrigo público`} />
-        <Kpi
-          icone={<ShieldAlert size={14} />}
-          rotulo="Protegidos só pelo dique"
-          valor={s.cenario.dique_falha ? '—' : num(s.domicilios_que_dependem_do_dique)}
-          detalhe={s.cenario.dique_falha ? 'Cenário já considera a falha' : 'Abaixo do nível, atrás do dique'}
-        />
-        <Kpi
-          icone={<Building2 size={14} />}
-          rotulo="Pessoas sem vaga em abrigo"
-          valor={num(s.pessoas_sem_vaga)}
-          detalhe={`${s.abrigos_superlotados} abrigo(s) acima da capacidade`}
-          destaque={s.pessoas_sem_vaga > 0}
-        />
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="mb-2 font-bold">Escolha o cenário</div>
+        <div className="grid gap-2">
+          {PRESETS.map((p) => {
+            const ativo = p.c.nivel_m === cenario.nivel_m && p.c.dique_falha === cenario.dique_falha
+            return (
+              <button
+                key={p.id}
+                onClick={() => onCenario(p.c)}
+                className={`flex items-center justify-between rounded-xl border-2 px-3 py-2 text-left ${
+                  ativo ? (p.c.dique_falha ? 'border-red-600 bg-red-50' : 'border-escudo bg-sky-50') : 'border-slate-200 hover:border-slate-400'
+                }`}
+              >
+                <span className="font-semibold">{p.rotulo}</span>
+                <span className="text-sm text-slate-500">{p.detalhe}</span>
+              </button>
+            )
+          })}
+        </div>
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer font-semibold text-slate-600">Ajuste fino</summary>
+          <label className="mt-2 flex items-center gap-2">
+            <span className="whitespace-nowrap">Nível do canal</span>
+            <input
+              type="range"
+              min={1}
+              max={4}
+              step={0.05}
+              value={nivel}
+              onChange={(e) => setNivel(Number(e.target.value))}
+              onPointerUp={() => onCenario({ ...cenario, nivel_m: nivel })}
+              onKeyUp={() => onCenario({ ...cenario, nivel_m: nivel })}
+              className="flex-1 accent-sky-700"
+            />
+            <b className="w-14 tabular-nums">{dec(nivel)} m</b>
+          </label>
+          <label className="mt-2 flex items-center gap-2">
+            <input type="checkbox" checked={cenario.dique_falha} onChange={(e) => onCenario({ ...cenario, dique_falha: e.target.checked })} />
+            Considerar falha no dique
+          </label>
+        </details>
+        {clima && (
+          <div className="mt-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <CloudRain size={14} /> Previsão real (Open-Meteo): {dec(clima.chuva_7d_mm, 0)} mm de chuva em 7 dias · sinal {clima.sinal.toLowerCase()}
+          </div>
+        )}
       </div>
 
-      {s.equipamentos_atingidos.length > 0 && (
-        <div className="rounded-xl border border-red-200 bg-white p-3">
-          <h3 className="mb-2 flex items-center gap-1.5 font-semibold text-red-800">
-            <AlertTriangle size={16} /> {s.equipamentos_atingidos.length} equipamento(s) a evacuar ou proteger
-          </h3>
-          <ul className="space-y-1 text-sm">
-            {s.equipamentos_atingidos
-              .sort((a, b) => b.lamina_estimada_m - a.lamina_estimada_m)
-              .map((e) => (
-                <li key={e.id} className="flex justify-between gap-2">
-                  <span>
-                    <b>{e.nome}</b> <span className="text-slate-500">· {TIPO_EQ[e.tipo]}</span>
-                  </span>
-                  <span className="shrink-0 tabular-nums text-red-700">{dec(e.lamina_estimada_m)} m</span>
+      {!s ? (
+        <div className="flex items-center gap-2 text-slate-600">
+          <Loader2 className="animate-spin" size={18} /> Calculando o cenário…
+        </div>
+      ) : (
+        <div className={`flex flex-col gap-4 [&>*]:shrink-0 ${carregando ? 'opacity-50' : ''}`}>
+          <div className={`rounded-2xl p-5 text-white shadow-lg ${s.cenario.dique_falha ? 'bg-gradient-to-br from-red-600 to-red-800' : 'bg-gradient-to-br from-escudo to-sky-800'}`}>
+            <div className="text-sm opacity-90">{s.cenario.descricao}</div>
+            <div className="mt-1 text-4xl font-extrabold tabular-nums">{num(s.domicilios_atingidos)} casas</div>
+            <div className="text-lg">
+              atingidas · cerca de <b>{num(s.pessoas_estimadas)}</b> pessoas
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <Kpi icone={<Home size={14} />} rotulo="Com mais de 50 cm de água" valor={num(s.domicilios_criticos)} destaque />
+            <Kpi icone={<Users size={14} />} rotulo="Vão precisar de abrigo" valor={num(s.pessoas_em_abrigo_publico)} detalhe="pessoas (estimativa)" />
+            <Kpi
+              icone={<Building2 size={14} />}
+              rotulo="Sem vaga em abrigo"
+              valor={num(s.pessoas_sem_vaga)}
+              detalhe={`${s.abrigos_superlotados} abrigo(s) lotados`}
+              destaque={s.pessoas_sem_vaga > 0}
+            />
+            <Kpi
+              icone={<ShieldAlert size={14} />}
+              rotulo="Protegidas só pelo dique"
+              valor={s.cenario.dique_falha ? '—' : num(s.domicilios_que_dependem_do_dique)}
+              detalhe={s.cenario.dique_falha ? 'o dique já falhou neste cenário' : 'casas'}
+            />
+          </div>
+
+          {boletim || gerando ? (
+            <CartaoIA titulo="Boletim do cenário" pensando={gerando} fonte={boletim?.fonte} texto={boletim?.resumo}>
+              {boletim && (
+                <>
+                  <div className="mt-3 font-semibold text-violet-900">Prioridades para as próximas 48 horas</div>
+                  <ol className="mt-1 list-decimal space-y-1 pl-5 text-slate-800">
+                    {boletim.prioridades.map((p) => (
+                      <li key={p}>{p}</li>
+                    ))}
+                  </ol>
+                  <div className="mt-3 font-semibold text-violet-900">SMS sugerido para a população</div>
+                  <div className="mt-1 flex items-start gap-2 rounded-xl bg-white p-3 text-sm ring-1 ring-violet-200">
+                    <span className="flex-1">{boletim.sms}</span>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard?.writeText(boletim.sms)
+                        setCopiado(true)
+                        window.setTimeout(() => setCopiado(false), 1500)
+                      }}
+                      className="flex items-center gap-1 rounded-md bg-violet-100 px-2 py-1 text-xs font-semibold text-violet-800"
+                    >
+                      <Copy size={12} /> {copiado ? 'Copiado' : 'Copiar'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </CartaoIA>
+          ) : (
+            <button
+              onClick={gerarBoletim}
+              className="flex items-center justify-center gap-2 rounded-2xl bg-violet-600 px-4 py-4 text-lg font-bold text-white shadow-lg hover:bg-violet-700"
+            >
+              <Bot size={22} /> Gerar boletim com IA
+            </button>
+          )}
+
+          {s.equipamentos_atingidos.length > 0 && (
+            <Secao titulo={`${s.equipamentos_atingidos.length} UBS e escolas a evacuar`} aberta>
+              <ul className="space-y-1.5 text-sm">
+                {[...s.equipamentos_atingidos]
+                  .sort((a, b) => b.lamina_estimada_m - a.lamina_estimada_m)
+                  .slice(0, 8)
+                  .map((e) => (
+                    <li key={e.id} className="flex justify-between gap-2">
+                      <span className="flex items-start gap-1.5">
+                        <AlertTriangle size={14} className="mt-0.5 shrink-0 text-red-600" />
+                        <span>
+                          <b>{e.nome}</b> <span className="text-slate-500">· {TIPO_EQ[e.tipo]}</span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 tabular-nums text-red-700">{dec(e.lamina_estimada_m, 1)} m</span>
+                    </li>
+                  ))}
+              </ul>
+            </Secao>
+          )}
+
+          <Secao titulo="Bairros mais atingidos">
+            <ul className="space-y-1.5">
+              {s.por_microrregiao.slice(0, 8).map((m) => (
+                <li key={m.codigo + m.nome} className="text-sm">
+                  <div className="flex justify-between">
+                    <span>{m.nome}</span>
+                    <span className="tabular-nums text-slate-600">{num(m.domicilios)} casas</span>
+                  </div>
+                  <div className="h-2 rounded bg-slate-100">
+                    <div className="h-2 rounded bg-sky-700" style={{ width: `${(100 * m.domicilios) / maxMicro}%` }} />
+                  </div>
                 </li>
               ))}
-          </ul>
-        </div>
-      )}
+            </ul>
+          </Secao>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-3">
-        <h3 className="mb-2 font-semibold">Onde estão os domicílios atingidos</h3>
-        <ul className="space-y-1.5">
-          {s.por_microrregiao.slice(0, 10).map((m) => (
-            <li key={m.codigo + m.nome} className="text-sm">
-              <div className="flex justify-between">
-                <span>{m.nome}</span>
-                <span className="tabular-nums text-slate-600">{num(m.domicilios)}</span>
-              </div>
-              <div className="h-1.5 rounded bg-slate-100">
-                <div className="h-1.5 rounded bg-sky-700" style={{ width: `${(100 * m.domicilios) / maxMicro}%` }} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="rounded-xl border border-slate-200 bg-white p-3">
-        <h3 className="mb-1 font-semibold">Abrigos: demanda × capacidade</h3>
-        <p className="mb-2 text-xs text-slate-500">
-          Cada domicílio vai para o abrigo seguro mais próximo com vaga. Verde até 80%, laranja até 100%, vermelho acima da capacidade.
-        </p>
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs text-slate-500">
-            <tr>
-              <th className="font-medium">Abrigo</th>
-              <th className="text-right font-medium">Pessoas</th>
-              <th className="text-right font-medium">Cap.</th>
-              <th className="w-20 font-medium" />
-            </tr>
-          </thead>
-          <tbody>
-            {s.abrigos.slice(0, 15).map((a) => {
-              const o = a.ocupacao ?? 0
-              const cor = o > 1 ? 'bg-red-600' : o > 0.8 ? 'bg-amber-500' : 'bg-emerald-600'
-              return (
-                <tr key={a.id} className="border-t border-slate-100">
-                  <td className="py-1 pr-2 leading-tight">{a.nome}</td>
-                  <td className="text-right tabular-nums">{num(a.pessoas_estimadas)}</td>
-                  <td className="text-right tabular-nums text-slate-500">{a.capacidade_estimada ? num(a.capacidade_estimada) : '—'}</td>
-                  <td className="pl-2">
-                    <div className="h-2 rounded bg-slate-100">
+          <Secao titulo="Abrigos: quantas pessoas cada um recebe">
+            <p className="mb-2 text-xs text-slate-500">Cada família vai para o abrigo seguro mais próximo que ainda tem vaga. No mapa: verde tem folga, laranja está quase cheio e vermelho está lotado.</p>
+            <ul className="space-y-2 text-sm">
+              {s.abrigos.slice(0, 10).map((a) => {
+                const o = a.ocupacao ?? 0
+                const cor = o > 1 ? 'bg-red-600' : o > 0.8 ? 'bg-amber-500' : 'bg-emerald-600'
+                return (
+                  <li key={a.id}>
+                    <div className="flex justify-between gap-2">
+                      <span className="leading-tight">{a.nome}</span>
+                      <span className="shrink-0 tabular-nums text-slate-600">
+                        {num(a.pessoas_estimadas)} / {a.capacidade_estimada ? num(a.capacidade_estimada) : '?'}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 h-2 rounded bg-slate-100">
                       <div className={`h-2 rounded ${cor}`} style={{ width: `${Math.min(100, o * 100)}%` }} />
                     </div>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </Secao>
 
-      <details className="text-xs text-slate-500">
-        <summary className="cursor-pointer font-medium">Premissas do cálculo</summary>
-        <ul className="mt-1 list-disc space-y-0.5 pl-4">
-          <li>{String(s.premissas.modelo)}</li>
-          <li>{String(s.premissas.moradores_por_domicilio).replace('.', ',')} moradores por domicílio (estimativa).</li>
-          <li>
-            {Math.round(Number(s.premissas.taxa_abrigo_publico) * 100)}% dos atingidos buscam abrigo público (em 2024: cerca de 683 em abrigos para 2 mil fora de casa).
-          </li>
-          <li>Capacidade do abrigo: metade das vagas escolares; {String(s.premissas.capacidade_padrao_sem_cadastro)} pessoas quando a escola não informa vagas.</li>
-          <li>{String(s.premissas.alocacao)}</li>
-        </ul>
-      </details>
+          <p className="text-xs text-slate-500">
+            Estimativas: {String(s.premissas.moradores_por_domicilio).replace('.', ',')} moradores por casa; {Math.round(Number(s.premissas.taxa_abrigo_publico) * 100)}% buscam
+            abrigo público (proporção de 2024); capacidade do abrigo = metade das vagas escolares.
+          </p>
+        </div>
+      )}
     </div>
   )
 }

@@ -1,23 +1,24 @@
-import { Layers, LifeBuoy, MonitorCog } from 'lucide-react'
+import { Bot, Home, LifeBuoy, MonitorCog } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { Cenario, Diagnostico, Equipamento, ResultadoBusca, Situacao } from './api'
 import { api } from './api'
-import BarraCenario from './BarraCenario'
+import Inicio from './Inicio'
 import type { Camada } from './Mapa'
-import Mapa, { CAMADAS } from './Mapa'
+import Mapa from './Mapa'
 import Morador from './Morador'
 import Passaporte from './Passaporte'
 import Sala from './Sala'
 
-type Aba = 'morador' | 'defesa'
+type Tela = 'inicio' | 'morador' | 'defesa'
 
 export default function App() {
   const params = new URLSearchParams(window.location.search)
   if (params.get('passaporte')) return <Passaporte />
+  const aba = params.get('aba')
   return (
     <Principal
       codInicial={params.get('cod')}
-      abaInicial={params.get('aba') === 'defesa' ? 'defesa' : 'morador'}
+      telaInicial={aba === 'defesa' ? 'defesa' : aba === 'morador' || params.get('cod') ? 'morador' : 'inicio'}
       cenarioInicial={{
         nivel_m: Number(params.get('nivel') ?? 3.13),
         dique_falha: params.get('dique') === 'falha',
@@ -26,29 +27,34 @@ export default function App() {
   )
 }
 
-function Principal({ codInicial, abaInicial, cenarioInicial }: { codInicial: string | null; abaInicial: Aba; cenarioInicial: Cenario }) {
-  const [aba, setAba] = useState<Aba>(abaInicial)
+const CAMADAS_MORADOR = new Set<Camada>(['cota02', 'cota24', 'alagadas', 'abrigos'])
+const CAMADAS_DEFESA = new Set<Camada>(['cota02', 'cota24', 'alagadas'])
+
+function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: string | null; telaInicial: Tela; cenarioInicial: Cenario }) {
+  const [tela, setTela] = useState<Tela>(telaInicial)
   const [cenario, setCenario] = useState<Cenario>(cenarioInicial)
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([])
-  const [visiveis, setVisiveis] = useState<Set<Camada>>(new Set(['cota02', 'cota24', 'alagadas', 'abrigos']))
-  const [alvo, setAlvo] = useState<{ cod_unico?: number; lat?: number; lon?: number } | null>(
-    codInicial ? { cod_unico: Number(codInicial) } : null,
-  )
+  const [visiveis, setVisiveis] = useState<Set<Camada>>(telaInicial === 'defesa' ? CAMADAS_DEFESA : CAMADAS_MORADOR)
+  const [alvo, setAlvo] = useState<{ cod_unico?: number; lat?: number; lon?: number } | null>(codInicial ? { cod_unico: Number(codInicial) } : null)
   const [diag, setDiag] = useState<Diagnostico | null>(null)
   const [carregando, setCarregando] = useState(false)
   const [iaPensando, setIaPensando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [situacao, setSituacao] = useState<Situacao | null>(null)
   const [carregandoSala, setCarregandoSala] = useState(false)
-  const [painelCamadas, setPainelCamadas] = useState(false)
+  const [ia, setIa] = useState<{ provedor: string; modelo: string | null } | null>(null)
 
   useEffect(() => {
     fetch('/data/equipamentos.json').then((r) => r.json()).then(setEquipamentos).catch(() => {})
+    api.ia().then(setIa).catch(() => {})
   }, [])
 
-  // 1) resposta imediata das regras; 2) a IA reescreve a orientação quando ficar pronta.
+  // 1) resposta imediata das regras; 2) a IA reescreve a explicação quando ficar pronta.
   useEffect(() => {
-    if (!alvo) return
+    if (!alvo) {
+      setDiag(null)
+      return
+    }
     let vivo = true
     setCarregando(true)
     setErro(null)
@@ -58,6 +64,7 @@ function Principal({ codInicial, abaInicial, cenarioInicial }: { codInicial: str
       .then((d) => {
         if (!vivo) return
         setDiag(d)
+        setCarregando(false)
         setIaPensando(true)
         return api.diagnostico({ cod_unico: d.domicilio.cod_unico }, cenario, true).then((comIa) => {
           if (vivo && comIa.orientacao.fonte.startsWith('ia')) setDiag(comIa)
@@ -67,6 +74,7 @@ function Principal({ codInicial, abaInicial, cenarioInicial }: { codInicial: str
         if (!vivo) return
         setErro(e.message)
         setDiag(null)
+        setAlvo(null)
       })
       .finally(() => {
         if (!vivo) return
@@ -79,23 +87,26 @@ function Principal({ codInicial, abaInicial, cenarioInicial }: { codInicial: str
   }, [alvo, cenario])
 
   useEffect(() => {
-    if (aba !== 'defesa') return
+    if (tela !== 'defesa') return
     setCarregandoSala(true)
     api
       .situacao(cenario)
       .then(setSituacao)
       .catch(() => setSituacao(null))
       .finally(() => setCarregandoSala(false))
-  }, [aba, cenario])
+  }, [tela, cenario])
 
+  const irPara = (t: Tela) => {
+    setTela(t)
+    setVisiveis(t === 'defesa' ? CAMADAS_DEFESA : CAMADAS_MORADOR)
+  }
   const escolher = useCallback((r: ResultadoBusca) => setAlvo({ cod_unico: r.cod_unico }), [])
   const clicarMapa = useCallback(
     (lat: number, lon: number) => {
-      if (aba === 'morador') setAlvo({ lat, lon })
+      if (tela === 'morador') setAlvo({ lat, lon })
     },
-    [aba],
+    [tela],
   )
-
   const alternar = (c: Camada) =>
     setVisiveis((s) => {
       const n = new Set(s)
@@ -104,74 +115,72 @@ function Principal({ codInicial, abaInicial, cenarioInicial }: { codInicial: str
       return n
     })
 
+  const abaCls = (t: Tela) => `flex items-center gap-1.5 rounded-lg px-3 py-1.5 ${tela === t ? 'bg-white text-escudo' : 'hover:bg-white/10'}`
+
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-3 bg-escudo px-4 py-2 text-white">
-        <img src="/favicon.svg" alt="" className="h-8 w-8" />
-        <div className="leading-tight">
-          <div className="text-lg font-bold">Escudo Pelotas</div>
-          <div className="hidden text-xs opacity-80 sm:block">Preparação antecipada para cheias · dados oficiais do município</div>
-        </div>
-        <nav className="ml-auto flex gap-1 rounded-lg bg-white/10 p-1 text-sm">
-          <button
-            onClick={() => setAba('morador')}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 ${aba === 'morador' ? 'bg-white text-escudo' : 'hover:bg-white/10'}`}
-          >
-            <LifeBuoy size={16} /> <span className="hidden sm:inline">Morador</span>
+      <header className="flex items-center gap-3 bg-escudo px-4 py-2.5 text-white">
+        <button onClick={() => irPara('inicio')} className="flex items-center gap-2">
+          <img src="/favicon.svg" alt="" className="h-8 w-8" />
+          <span className="text-lg font-extrabold">Escudo Pelotas</span>
+        </button>
+        <nav className="ml-auto flex gap-1 rounded-xl bg-white/10 p-1 text-sm font-semibold">
+          <button onClick={() => irPara('inicio')} className={abaCls('inicio')}>
+            <Home size={16} /> <span className="hidden sm:inline">Início</span>
           </button>
-          <button
-            onClick={() => setAba('defesa')}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 ${aba === 'defesa' ? 'bg-white text-escudo' : 'hover:bg-white/10'}`}
-          >
+          <button onClick={() => irPara('morador')} className={abaCls('morador')}>
+            <LifeBuoy size={16} /> <span className="hidden sm:inline">Minha casa</span>
+          </button>
+          <button onClick={() => irPara('defesa')} className={abaCls('defesa')}>
             <MonitorCog size={16} /> <span className="hidden sm:inline">Defesa Civil</span>
           </button>
         </nav>
+        {ia && (
+          <div
+            className="hidden items-center gap-1.5 rounded-full bg-violet-500/30 px-3 py-1 text-xs font-semibold ring-1 ring-violet-300/50 lg:flex"
+            title="Modelo de IA usado para escrever as explicações e o boletim"
+          >
+            <Bot size={14} />
+            {ia.modelo ? `IA ativa: ${ia.modelo.startsWith('llama3.2') ? 'Llama 3.2 (local)' : ia.modelo}` : 'IA desligada (texto padrão)'}
+          </div>
+        )}
       </header>
 
-      <BarraCenario cenario={cenario} onChange={setCenario} />
-
-      <main className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
-        <aside className="h-1/2 w-full shrink-0 border-r border-slate-200 bg-slate-50 md:h-auto md:w-[420px]">
-          {aba === 'morador' ? (
-            <Morador diag={diag} carregando={carregando && !diag} iaPensando={iaPensando} erro={erro} onEscolher={escolher} />
-          ) : (
-            <Sala situacao={situacao} carregando={carregandoSala} />
-          )}
-        </aside>
-        <section className="relative min-h-0 flex-1">
-          <Mapa
-            visiveis={visiveis}
-            equipamentos={equipamentos}
-            diag={aba === 'morador' ? diag : null}
-            situacao={aba === 'defesa' ? situacao : null}
-            onClick={clicarMapa}
-          />
-          <div className="absolute right-3 top-3 z-[1000]">
-            <button
-              onClick={() => setPainelCamadas((v) => !v)}
-              className="flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-medium shadow"
-            >
-              <Layers size={16} /> Camadas
-            </button>
-            {painelCamadas && (
-              <div className="mt-1 w-64 rounded-lg bg-white p-3 text-sm shadow-lg">
-                {CAMADAS.map((c) => (
-                  <label key={c.id} className="flex cursor-pointer items-center gap-2 py-0.5">
-                    <input type="checkbox" checked={visiveis.has(c.id)} onChange={() => alternar(c.id)} />
-                    <span className="inline-block h-3 w-3 rounded-sm" style={{ background: c.cor }} />
-                    {c.rotulo}
-                  </label>
-                ))}
-              </div>
+      {tela === 'inicio' ? (
+        <main className="min-h-0 flex-1">
+          <Inicio irPara={irPara} />
+        </main>
+      ) : (
+        <main className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
+          <aside className="h-3/5 w-full shrink-0 border-r border-slate-200 bg-slate-50 md:h-auto md:w-[460px]">
+            {tela === 'morador' ? (
+              <Morador
+                diag={diag}
+                carregando={carregando}
+                iaPensando={iaPensando}
+                erro={erro}
+                cenario={cenario}
+                onCenario={setCenario}
+                onEscolher={escolher}
+                onLimpar={() => setAlvo(null)}
+              />
+            ) : (
+              <Sala situacao={situacao} carregando={carregandoSala} cenario={cenario} onCenario={setCenario} />
             )}
-          </div>
-          {aba === 'morador' && !diag && (
-            <div className="pointer-events-none absolute bottom-6 left-1/2 z-[1000] -translate-x-1/2 rounded-full bg-white/95 px-4 py-2 text-sm shadow">
-              Clique em qualquer casa no mapa para ver o risco
-            </div>
-          )}
-        </section>
-      </main>
+          </aside>
+          <section className="relative min-h-0 flex-1">
+            <Mapa
+              visiveis={visiveis}
+              equipamentos={equipamentos}
+              diag={tela === 'morador' ? diag : null}
+              situacao={tela === 'defesa' ? situacao : null}
+              modo={tela === 'defesa' ? 'defesa' : 'morador'}
+              onClick={clicarMapa}
+              onAlternar={alternar}
+            />
+          </section>
+        </main>
+      )}
     </div>
   )
 }

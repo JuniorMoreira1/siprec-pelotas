@@ -94,6 +94,13 @@ export interface Situacao {
   premissas: Record<string, string | number>
 }
 
+export interface Boletim {
+  resumo: string
+  prioridades: string[]
+  sms: string
+  fonte: string
+}
+
 export interface Clima {
   chuva_7d_mm: number
   dias_vento_sul: number
@@ -121,6 +128,8 @@ export const api = {
   situacao: (c: Cenario) =>
     fetch(`/api/situacao?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}`).then(json<Situacao>),
   clima: () => fetch('/api/clima').then(json<Clima>),
+  boletim: (c: Cenario) => fetch(`/api/boletim?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}`).then(json<Boletim>),
+  ia: () => fetch('/api/ia').then(json<{ provedor: string; modelo: string | null }>),
 }
 
 export const NIVEL_INFO: Record<Nivel, { rotulo: string; cor: string; fundo: string }> = {

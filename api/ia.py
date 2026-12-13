@@ -133,3 +133,85 @@ def texto_padrao(ctx: dict) -> dict:
         "mensagem_curta": f"Defesa Civil Pelotas: {NIVEL_TEXTO.get(nivel, nivel.lower())} no seu endereço. Abrigo seguro: {abrigo}."[:160],
         "fonte": "texto-padrao",
     }
+
+
+# ---------------------------------------------------------------------------
+# Boletim para a Defesa Civil: a IA resume o cenário calculado pelas regras.
+
+SISTEMA_BOLETIM = """Você apoia a Defesa Civil de Pelotas (RS). Recebe números JÁ CALCULADOS de um cenário
+de cheia. Escreva em português do Brasil, objetivo, para um gestor. Use apenas os números recebidos,
+sem inventar outros. Responda SOMENTE com JSON:
+{"resumo": "2 frases com a situação geral",
+ "prioridades": ["3 ações prioritárias para as próximas 48 horas, no imperativo, citando bairros ou equipamentos recebidos"],
+ "sms": "mensagem de alerta à população com até 160 caracteres, sem números de telefone"}"""
+
+
+def boletim_padrao(s: dict) -> dict:
+    micros = ", ".join(m["nome"] for m in s["por_microrregiao"][:3]) or "as áreas baixas"
+    eqs = ", ".join(e["nome"] for e in s["equipamentos_atingidos"][:2])
+    prios = [f"Emitir alerta prioritário para {micros}."]
+    if eqs:
+        prios.append(f"Planejar a evacuação e a realocação de atendimentos de {eqs}.")
+    if s["pessoas_sem_vaga"] > 0:
+        prios.append(f"Abrir abrigos adicionais: faltam vagas para cerca de {s['pessoas_sem_vaga']:,} pessoas.".replace(",", "."))
+    else:
+        prios.append("Confirmar a abertura e a equipe dos abrigos indicados.")
+    return {
+        "resumo": (
+            f"{s['cenario']['descricao']}: cerca de {s['domicilios_atingidos']:,} domicílios e "
+            f"{s['pessoas_estimadas']:,} pessoas seriam atingidos.".replace(",", ".")
+        ),
+        "prioridades": prios[:3],
+        "sms": f"Defesa Civil Pelotas: risco de cheia em {micros}. Prepare-se e siga para o abrigo indicado ao aviso oficial."[:160],
+        "fonte": "texto-padrao",
+    }
+
+
+def gerar_boletim(s: dict) -> dict:
+    resumo_entrada = {
+        "cenario": s["cenario"]["descricao"],
+        "domicilios_atingidos": s["domicilios_atingidos"],
+        "domicilios_com_mais_de_50cm": s["domicilios_criticos"],
+        "pessoas_estimadas": s["pessoas_estimadas"],
+        "pessoas_sem_vaga_em_abrigo": s["pessoas_sem_vaga"],
+        "abrigos_superlotados": s["abrigos_superlotados"],
+        "microrregioes_mais_atingidas": [m["nome"] for m in s["por_microrregiao"][:5]],
+        "equipamentos_a_evacuar": [e["nome"] for e in s["equipamentos_atingidos"][:6]],
+    }
+    chave = "boletim:" + json.dumps(resumo_entrada, ensure_ascii=False, sort_keys=True)
+    if chave in _cache:
+        return _cache[chave]
+    p = _provedor()
+    if p:
+        url, modelo, headers = p
+        try:
+            r = httpx.post(
+                url,
+                headers=headers,
+                timeout=TIMEOUT_S,
+                json={
+                    "model": modelo,
+                    "temperature": 0.2,
+                    "max_tokens": 350,
+                    "response_format": {"type": "json_object"},
+                    "messages": [
+                        {"role": "system", "content": SISTEMA_BOLETIM},
+                        {"role": "user", "content": json.dumps(resumo_entrada, ensure_ascii=False)},
+                    ],
+                },
+            )
+            r.raise_for_status()
+            d = json.loads(r.json()["choices"][0]["message"]["content"])
+            if isinstance(d.get("resumo"), str) and isinstance(d.get("prioridades"), list):
+                base = boletim_padrao(s)
+                out = {
+                    "resumo": d["resumo"].strip(),
+                    "prioridades": [str(x).strip() for x in d["prioridades"] if str(x).strip()][:3] or base["prioridades"],
+                    "sms": (str(d.get("sms") or "").strip() or base["sms"])[:160],
+                    "fonte": f"ia:{nome_provedor()}:{modelo}",
+                }
+                _cache[chave] = out
+                return out
+        except Exception as e:  # noqa: BLE001
+            print(f"[ia] falha no boletim: {e}")
+    return boletim_padrao(s)
