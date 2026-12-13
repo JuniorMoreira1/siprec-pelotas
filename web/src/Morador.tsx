@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Cenario, Diagnostico, Hoje, ResultadoBusca } from './api'
-import { api, dec, metros, num } from './api'
+import { api, dec, metros, num, situacaoCanal } from './api'
 import Simulador, { EXEMPLO_2024, iguais } from './Simulador'
 
 export const CHAVE_PASSAPORTE = 'escudo:passaporte'
@@ -320,7 +320,7 @@ export default function Morador({
   const semLeitura = ehHoje && !hoje?.nivel_canal
 
   const contexto = ehHoje
-    ? `Com a previsão do tempo de hoje: ${cenario.chuva_mm} mm de chuva nos próximos dias${hoje?.nivel_canal ? ` e Canal São Gonçalo a ${dec(hoje.nivel_canal.nivel_m)} m` : ''}.`
+    ? `Com a previsão do tempo de hoje: ${cenario.chuva_mm} mm de chuva nos próximos dias${hoje?.nivel_canal ? `. Canal São Gonçalo ${situacaoCanal(hoje.nivel_canal.nivel_m).texto} (${dec(hoje.nivel_canal.nivel_m)} m)` : ''}.`
     : eh2024
       ? 'Simulação: se acontecer uma cheia como a de maio de 2024.'
       : `Simulação: ${diag.cenario.descricao}.`

@@ -125,10 +125,13 @@ export default function Mapa({
   situacao,
   modo = 'morador',
   foco = null,
+  canaisAlerta = [],
   onClick,
   onAlternar,
 }: {
   foco?: Foco | null
+  /** Canais em atenção ou com risco de transbordar hoje: destacados no mapa com o nome. */
+  canaisAlerta?: { nome: string; nomes_osm: string[]; estado: 'ATENCAO' | 'TRANSBORDA' }[]
   visiveis: Set<Camada>
   equipamentos: Equipamento[]
   diag: Diagnostico | null
@@ -197,6 +200,31 @@ export default function Mapa({
           data={arroios}
           style={{ color: '#0284c7', weight: 2, opacity: 0.8 }}
           onEachFeature={(f, layer) => layer.bindTooltip(String(f.properties?.nome ?? ''), { sticky: true })}
+        />
+      )}
+      {arroios && modo === 'defesa' && canaisAlerta.length > 0 && (
+        <GeoJSON
+          key={'alerta-' + canaisAlerta.map((c) => c.nome + c.estado).join()}
+          data={
+            {
+              ...arroios,
+              features: arroios.features.filter((f) => canaisAlerta.some((c) => c.nomes_osm.includes(String(f.properties?.nome)))),
+            } as GJ
+          }
+          style={(f) => {
+            const c = canaisAlerta.find((x) => x.nomes_osm.includes(String(f?.properties?.nome)))
+            return { color: c?.estado === 'TRANSBORDA' ? '#dc2626' : '#f59e0b', weight: 6, opacity: 0.9 }
+          }}
+          onEachFeature={(() => {
+            const rotulados = new Set<string>()
+            return (f, layer) => {
+              const c = canaisAlerta.find((x) => x.nomes_osm.includes(String(f.properties?.nome)))
+              if (!c) return
+              const txt = `${c.nome}: ${c.estado === 'TRANSBORDA' ? 'pode transbordar' : 'atenção'}`
+              layer.bindTooltip(txt, { permanent: !rotulados.has(c.nome), direction: 'top', className: 'font-semibold' })
+              rotulados.add(c.nome)
+            }
+          })()}
         />
       )}
       {alagadas && visiveis.has('alagadas') && (

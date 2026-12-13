@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Boletim, Cenario, Hoje, Situacao } from './api'
-import { TIPO_EQ, api, dec, num } from './api'
+import { TIPO_EQ, api, dec, num, situacaoCanal } from './api'
 import { CartaoIA } from './Morador'
 import PainelHoje from './PainelHoje'
 import Simulador, { EXEMPLO_2024 } from './Simulador'
@@ -334,7 +334,8 @@ function RegistrarLeitura({ hoje, onNivelRegistrado }: { hoje: Hoje | null; onNi
       <p className="mt-1 text-slate-700">
         {n ? (
           <>
-            Última leitura: <b className="text-xl">{dec(n.nivel_m)} m</b> em{' '}
+            Última leitura: <b className="text-xl">{dec(n.nivel_m)} m</b>{' '}
+            <b className={situacaoCanal(n.nivel_m).cor}>({situacaoCanal(n.nivel_m).texto})</b> em{' '}
             {new Date(n.medido_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
           </>
         ) : (

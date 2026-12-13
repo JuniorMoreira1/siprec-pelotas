@@ -1,6 +1,6 @@
 import { CloudRain, Eye, Gauge, ShieldCheck, Siren, Waves } from 'lucide-react'
 import type { ClasseVazao, Hoje } from './api'
-import { dec, num } from './api'
+import { dec, num, situacaoCanal } from './api'
 
 const ESTADO = {
   NORMAL: { rotulo: 'Normal', cor: 'bg-emerald-600', claro: 'bg-emerald-50 text-emerald-900', icone: <ShieldCheck size={22} /> },
@@ -204,7 +204,7 @@ export default function PainelHoje({ hoje, modo = 'morador', semCabecalho }: { h
               </span>
               {n ? (
                 <span className="text-right">
-                  <b className="text-lg">{dec(n.nivel_m)} m</b>
+                  <b className="text-lg">{dec(n.nivel_m)} m</b> <span className={`text-sm font-semibold ${situacaoCanal(n.nivel_m).cor}`}>{situacaoCanal(n.nivel_m).texto}</span>
                   <span className="block text-[11px] text-slate-500">
                     {new Date(n.medido_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                   </span>

@@ -96,7 +96,10 @@ def avaliar(dom: dict, cenario: Cenario) -> dict:
             )
         elif lamina > -MARGEM_ATENCAO_M:
             nivel = "ATENCAO"
-            motivos.append(f"O terreno está a {cota:.2f} m, menos de 50 cm acima do nível simulado.")
+            motivos.append(
+                f"O terreno está a {cota:.2f} m, só {cota - cenario.nivel_m:.2f} m ACIMA do nível previsto do canal "
+                f"({cenario.nivel_m:.2f} m): a água chega perto, mas não deve entrar na casa."
+            )
         else:
             nivel = "BAIXO"
             if cenario.nivel_m >= 0.5:

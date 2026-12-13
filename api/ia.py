@@ -26,7 +26,9 @@ Ao falar do nível use exatamente o texto do campo "nivel_texto".
 Responda SOMENTE com JSON no formato:
 {"diagnostico": "no máximo 3 frases, dirigidas ao morador ("sua casa"), explicando por que este endereço tem esse nível, usando os motivos e números recebidos"}
 Não repita o endereço. Não use os códigos CRITICO, ATENCAO ou BAIXO.
-Fale como para um idoso: nada de termos técnicos como "lâmina", "cota" ou "altitude". Diga "altura do
+Comece pelo motivo principal do nível e não misture argumentos contrários na mesma frase.
+Fale como para um idoso: nada de termos técnicos como "lâmina", "cota", "altitude", "faixa de risco"
+ou "faixa 0-2 m". Diga "altura do
 terreno" e "altura que a água pode chegar". Sobre o dique, use exatamente o sentido de "protecao_do_dique"."""
 
 NIVEL_TEXTO = {"CRITICO": "risco crítico", "ATENCAO": "atenção", "BAIXO": "risco baixo", "SEM_DADO": "sem dado de terreno"}
@@ -45,6 +47,10 @@ def _validar(dados: dict, ctx: dict) -> dict:
         (r"l[âa]mina", "altura da água"),
         (r"\bcota\b", "altura do terreno"),
         (r"de altitude", "de altura do terreno"),
+        (r"\s*\((?:faixa )?0\s*[-–a]\s*2\s*m\)", ""),
+        (r"\s*\((?:faixa )?2\s*[-–a]\s*4\s*m\)", ""),
+        (r"da faixa de risco", "do nível de perigo"),
+        (r"faixa de risco", "área de risco"),
     ):
         texto = re.sub(de, para, texto, flags=re.I)
     frases = re.split(r"(?<=[.!?])\s+", texto)
@@ -163,10 +169,26 @@ sem inventar outros. Seja coerente com o "contexto_do_dia" quando ele vier:
   checar drenagem e bueiros nesses locais, acompanhar a régua e a previsão, orientar a população a
   preparar o plano). Não mande evacuar nem abrir abrigos.
 - Se houver domicílios atingidos, cite os bairros e equipamentos recebidos.
+- A "régua" mede o NÍVEL DO CANAL SÃO GONÇALO (não mede chuva). Escreva o nível de vigilância em
+  letras minúsculas ("em observação", "em alerta"), nunca como código.
 Responda SOMENTE com JSON:
 {"resumo": "2 frases com a situação geral",
  "prioridades": ["3 ações prioritárias para as próximas 48 horas, no imperativo, citando bairros ou equipamentos recebidos"],
  "sms": "mensagem de alerta à população com até 160 caracteres, sem números de telefone"}"""
+
+
+_CODIGOS = {"OBSERVAÇÃO": "observação", "OBSERVACAO": "observação", "ALERTA": "alerta", "NORMAL": "normal"}
+
+
+def _limpar_boletim(v):
+    """Tira códigos em maiúsculas e corrige 'régua de chuva' (a régua mede o canal)."""
+    if isinstance(v, list):
+        return [_limpar_boletim(x) for x in v]
+    if not isinstance(v, str):
+        return v
+    for cod, txt in _CODIGOS.items():
+        v = re.sub(rf"\b{cod}\b", txt, v)
+    return re.sub(r"r[ée]gua (de|das) chuvas?", "régua do Canal São Gonçalo", v, flags=re.I)
 
 
 def _milhar(n: int) -> str:
@@ -254,6 +276,7 @@ def gerar_boletim(s: dict, contexto: dict | None = None) -> dict:
             d = json.loads(r.json()["choices"][0]["message"]["content"])
             if isinstance(d.get("resumo"), str) and isinstance(d.get("prioridades"), list):
                 base = boletim_padrao(s, contexto)
+                d = {k: _limpar_boletim(v) for k, v in d.items()}
                 out = {
                     "resumo": d["resumo"].strip(),
                     "prioridades": [str(x).strip() for x in d["prioridades"] if str(x).strip()][:3] or base["prioridades"],

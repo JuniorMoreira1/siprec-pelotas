@@ -254,6 +254,7 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
               situacao={tela === 'defesa' ? situacao : null}
               modo={tela === 'defesa' ? 'defesa' : 'morador'}
               foco={foco}
+              canaisAlerta={tela === 'defesa' && ehHoje && hoje ? hoje.canais.filter((c) => c.estado !== 'NORMAL' && c.nomes_osm.length > 0).map((c) => ({ nome: c.nome, nomes_osm: c.nomes_osm, estado: c.estado as 'ATENCAO' | 'TRANSBORDA' })) : []}
               onClick={clicarMapa}
               onAlternar={alternar}
             />

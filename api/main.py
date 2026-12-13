@@ -188,6 +188,11 @@ def diagnostico(p: PedidoDiagnostico):
         "nivel_alerta": av["nivel_alerta"],
         "motivos": av["motivos"],
         "cota_terreno_m": dom.get("cota"),
+        "terreno_em_relacao_a_agua_do_canal": (
+            None
+            if dom.get("cota") is None or cen.nivel_m < 0.5
+            else f"terreno {abs(dom['cota'] - cen.nivel_m):.2f} m {'ACIMA' if dom['cota'] >= cen.nivel_m else 'ABAIXO'} do nível previsto do canal"
+        ),
         "protecao_do_dique": {
             True: "a casa fica DENTRO da área protegida pelo dique"
             + (" (e neste cenário o dique falha)" if cen.dique_falha else " (o dique está funcionando neste cenário)"),
@@ -337,7 +342,8 @@ def previsao_canais(chuva_mm: float) -> list[dict]:
                 limite = round(CHUVA_INICIO_MM + h * CHUVA_MM_POR_METRO)
         casas = int((alturas < sub).sum()) if sub > 0 else 0
         estado = "TRANSBORDA" if limite is not None and chuva_mm >= limite else "ATENCAO" if limite is not None and chuva_mm >= limite - 20 else "NORMAL"
-        out.append({"nome": rotulo, "casas_proximas": int(len(g)), "chuva_limite_mm": limite, "casas_atingidas": casas, "estado": estado})
+        nomes = next((ns for r, ns in CANAIS if r == rotulo), [])
+        out.append({"nome": rotulo, "nomes_osm": nomes, "casas_proximas": int(len(g)), "chuva_limite_mm": limite, "casas_atingidas": casas, "estado": estado})
     return out
 
 

@@ -121,7 +121,7 @@ export default function Passaporte() {
           <div>
             <div className="mb-1 text-sm font-bold">Faça antes de faltar luz</div>
             <ol className="space-y-1 text-sm">
-              {p.orientacao.checklist.map((c) => (
+              {p.orientacao.checklist.filter((c) => !/passaporte/i.test(c)).map((c) => (
                 <li key={c} className="flex gap-2">
                   <span className="mt-0.5 inline-block h-4 w-4 shrink-0 rounded border-2 border-slate-500" />
                   {c}
@@ -142,7 +142,7 @@ export default function Passaporte() {
               </tbody>
             </table>
             <div className="mt-3 rounded bg-slate-100 p-2 text-xs">
-              Terreno: <b>{d.cota !== null ? `${dec(d.cota)} m` : '—'}</b> · Dique: <b>{d.dentro_dique === true ? 'dentro' : d.dentro_dique === false ? 'fora' : '—'}</b> · Maio/2024:{' '}
+              Terreno: <b>{d.cota !== null ? `${dec(d.cota)} m` : '—'}</b> · <b>{d.dentro_dique === true ? 'Protegida pelo dique' : d.dentro_dique === false ? 'Fora da proteção do dique' : 'Dique: sem informação'}</b> · Maio/2024:{' '}
               <b>{d.alagado_2024 ? 'alagou' : 'não alagou'}</b>
             </div>
           </div>

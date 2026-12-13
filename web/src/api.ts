@@ -105,6 +105,10 @@ export interface Boletim {
   fonte: string
 }
 
+/** Rótulo simples para o nível do Canal São Gonçalo (mesmos limites da vigilância: 1,5 m e 2,0 m). */
+export const situacaoCanal = (m: number) =>
+  m >= 2 ? { texto: 'alto', cor: 'text-red-700' } : m >= 1.5 ? { texto: 'em atenção', cor: 'text-amber-700' } : { texto: 'normal', cor: 'text-emerald-700' }
+
 export interface ClasseVazao {
   rotulo: 'normal' | 'acima do normal' | 'alta' | 'muito alta'
   pct_dias: number
@@ -134,7 +138,7 @@ export interface Hoje {
     classe_pico: ClasseVazao | null
   } | null
   chuva_3d_mm: number
-  canais: { nome: string; casas_proximas: number; chuva_limite_mm: number | null; casas_atingidas: number; estado: 'NORMAL' | 'ATENCAO' | 'TRANSBORDA' }[]
+  canais: { nome: string; nomes_osm: string[]; casas_proximas: number; chuva_limite_mm: number | null; casas_atingidas: number; estado: 'NORMAL' | 'ATENCAO' | 'TRANSBORDA' }[]
   chuva_7d_mm: number | null
   chuva_dias: { data: string; mm: number | null; prob_pct: number | null }[]
   chuva_atualizada_em: string | null
