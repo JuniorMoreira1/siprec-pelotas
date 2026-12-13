@@ -428,7 +428,7 @@ export default function Sala({
     <div className="flex flex-col gap-4 p-4 md:h-full md:overflow-y-auto md:p-5 [&>*]:shrink-0">
       <div>
         <h2 className="text-2xl font-extrabold text-slate-900">Sala de Situação</h2>
-        <p className="text-slate-700">Defesa Civil de Pelotas</p>
+        <p className="text-slate-700"><b className="text-escudo">SIPREC</b> · Defesa Civil de Pelotas</p>
       </div>
 
       <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-200 p-1 font-bold" role="tablist">
