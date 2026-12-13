@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 ARQ_NIVEL = Path(__file__).resolve().parent.parent / "dados" / "estado" / "nivel_hoje.json"
+DIR_ESTADO = ARQ_NIVEL.parent
 FUSO = ZoneInfo("America/Sao_Paulo")
 
 # Ponto do GloFAS no Jacuí, próximo à foz no Guaíba (principal entrada da Lagoa dos Patos).
@@ -27,6 +28,44 @@ ARROIO = {"latitude": -31.70, "longitude": -52.30}
 PICO_2024_ARROIO_M3S = 149.0  # pico diário do Arroio Pelotas no GloFAS, em 02/05/2024
 
 _cache: dict = {}
+
+CLASSES = [(99, "muito alta"), (95, "alta"), (75, "acima do normal"), (0, "normal")]
+
+
+def historico(ponto: dict, chave: str) -> dict | None:
+    """Percentis da vazão diária dos últimos 10 anos (GloFAS), para dizer se hoje está normal ou alto.
+    Baixado uma vez e guardado em dados/estado/."""
+    arq = DIR_ESTADO / f"historico_{chave}.json"
+    try:
+        return json.loads(arq.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        pass
+    try:
+        r = httpx.get(
+            "https://flood-api.open-meteo.com/v1/flood",
+            params={**ponto, "daily": "river_discharge", "start_date": "2016-01-01", "end_date": "2025-12-31"},
+            timeout=60,
+        )
+        r.raise_for_status()
+        v = sorted(x for x in r.json()["daily"]["river_discharge"] if x is not None)
+    except Exception as e:  # noqa: BLE001
+        print(f"[hoje] histórico {chave} indisponível: {e}")
+        return None
+    pct = lambda p: round(v[min(len(v) - 1, int(len(v) * p / 100))], 1)  # noqa: E731
+    dados = {"periodo": "2016–2025", "dias": len(v), "p75": pct(75), "p95": pct(95), "p99": pct(99), "valores": v[:: max(1, len(v) // 400)]}
+    DIR_ESTADO.mkdir(parents=True, exist_ok=True)
+    arq.write_text(json.dumps(dados), encoding="utf-8")
+    return dados
+
+
+def classificar(m3s: float, h: dict | None) -> dict | None:
+    """Em que faixa a vazão está, comparada com todos os dias dos últimos 10 anos."""
+    if not h:
+        return None
+    pct_dias = round(100 * sum(1 for x in h["valores"] if x < m3s) / len(h["valores"]))
+    for corte, rotulo in CLASSES:
+        if corte == 0 or m3s >= h[f"p{corte}"]:
+            return {"rotulo": rotulo, "pct_dias": min(pct_dias, 99)}
 
 
 def vazao_arroio() -> dict | None:
@@ -52,6 +91,7 @@ def vazao_arroio() -> dict | None:
         "data_pico": data,
         "pico_2024_m3s": PICO_2024_ARROIO_M3S,
         "pct_2024": round(100 * pico / PICO_2024_ARROIO_M3S),
+        "classe_pico": classificar(pico, historico(ARROIO, "arroio_pelotas")),
     }
     _cache.update(ta=time.time(), arroio=dados)
     return dados
@@ -103,6 +143,9 @@ def vazao_guaiba() -> dict | None:
         "data_pico": pico["data"],
         "pico_2024_m3s": PICO_2024_M3S,
         "pct_2024": round(100 * pico["m3s"] / PICO_2024_M3S),
+        "classe_hoje": classificar(atual["m3s"], hist := historico(GUAIBA, "jacui")),
+        "classe_pico": classificar(pico["m3s"], hist),
+        "referencia_p95_m3s": hist["p95"] if hist else None,
         "serie": serie,
     }
     _cache.update(t=time.time(), dados=dados)
@@ -113,17 +156,26 @@ def vigilancia(vazao: dict | None, chuva_7d_mm: float | None, nivel: dict | None
     """Combina os sinais em um nível de vigilância. Regra simples e explícita, ajustável pela Defesa Civil."""
     motivos = []
     pontos = 0
+    def ddmm(iso: str) -> str:
+        return f"{iso[8:10]}/{iso[5:7]}"
+
+    def pts_classe(c: dict | None, pct_2024: int) -> int:
+        if c:
+            return {"muito alta": 2, "alta": 1}.get(c["rotulo"], 0)
+        return 2 if pct_2024 >= 60 else 1 if pct_2024 >= 30 else 0  # sem histórico: compara com 2024
+
     if vazao:
-        p = vazao["pct_2024"]
-        if p >= 60:
-            pontos += 2
-            motivos.append(f"Vazão prevista no Jacuí chega a {p}% do pico de 2024 em {vazao['data_pico'][8:10]}/{vazao['data_pico'][5:7]}.")
-        elif p >= 30:
-            pontos += 1
-            motivos.append(f"Vazão prevista no Jacuí chega a {p}% do pico de 2024.")
-    if arroio and arroio["pct_2024"] >= 40:
-        pontos += 1 if arroio["pct_2024"] < 70 else 2
-        motivos.append(f"Arroio Pelotas pode chegar a {arroio['pct_2024']}% do pico de 2024 (chuva local).")
+        pp = pts_classe(vazao.get("classe_pico"), vazao["pct_2024"])
+        if pp:
+            pontos += pp
+            c = vazao.get("classe_pico")
+            extra = f" — mais que em {c['pct_dias']}% dos dias dos últimos 10 anos" if c else ""
+            motivos.append(f"Rio Jacuí deve subir até {vazao['pico_previsto_m3s']:,} m³/s em {ddmm(vazao['data_pico'])}{extra}.".replace(",", "."))
+    if arroio:
+        pa = pts_classe(arroio.get("classe_pico"), arroio["pct_2024"])
+        if pa:
+            pontos += pa
+            motivos.append(f"Arroio Pelotas com vazão {arroio['classe_pico']['rotulo'] if arroio.get('classe_pico') else 'alta'} prevista para {ddmm(arroio['data_pico'])}.")
     dia_forte = max((x for x in (dias or []) if x["chuva_mm"] is not None), key=lambda x: x["chuva_mm"], default=None)
     if dia_forte and dia_forte["chuva_mm"] >= 40:
         d = dia_forte["data"]

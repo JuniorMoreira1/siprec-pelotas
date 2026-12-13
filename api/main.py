@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from scipy.spatial import cKDTree
 
 from ia import gerar_boletim, gerar_orientacao, nome_provedor
-from motor_risco import Cenario, alocar_abrigos, atingidos, avaliar, situacao
+from motor_risco import ARROIO_RAIO_M, CHUVA_INICIO_MM, CHUVA_MM_POR_METRO, SUBIDA_MAX_M, Cenario, alocar_abrigos, atingidos, avaliar, situacao, subida_arroio
 
 RAIZ = Path(__file__).resolve().parents[1]
 load_dotenv(RAIZ / ".env")
@@ -284,6 +284,44 @@ class LeituraNivel(BaseModel):
     responsavel: str | None = None
 
 
+# Canais e arroios urbanos que transbordam com chuva forte em Pelotas (nomes do OpenStreetMap).
+CANAIS = [
+    ("Canal do Pepino", ["Canal do Pepino"]),
+    ("Canal Santa Bárbara", ["Canal Santa Bárbara", "Antigo Leito do Canal Santa Bárbara", "Arroio Santa Bárbara"]),
+    ("Sanga da Barbuda", ["Sanga da Barbuda"]),
+    ("Sanga Funda", ["Sanga Funda"]),
+    ("Arroio Pelotas", ["Arroio Pelotas"]),
+]
+MIN_CASAS_TRANSBORDO = 20  # a partir de quantas casas atingidas consideramos que o canal "transborda"
+
+
+def chuva_max_3dias(c: dict | None) -> float:
+    v = [x["chuva_mm"] or 0 for x in (c or {}).get("dias", [])]
+    return max((sum(v[i : i + 3]) for i in range(len(v))), default=0.0)
+
+
+def previsao_canais(chuva_mm: float) -> list[dict]:
+    """Para cada canal/arroio: com quanta chuva começa a transbordar e quantas casas a previsão atinge."""
+    df = base().df
+    perto = df[df["arroio_dist_m"] <= ARROIO_RAIO_M]
+    sub = subida_arroio(chuva_mm)
+    nomes_principais = {n for _, ns in CANAIS for n in ns}
+    grupos = [(r, perto[perto["arroio_nome"].isin(ns)]) for r, ns in CANAIS]
+    grupos.append(("Outros arroios e sangas", perto[~perto["arroio_nome"].isin(nomes_principais) & ~perto["arroio_nome"].fillna("").str.contains("Gonçalo")]))
+    out = []
+    for rotulo, g in grupos:
+        alturas = g["altura_arroio_m"].dropna().sort_values().to_numpy()
+        limite = None
+        if len(alturas) >= MIN_CASAS_TRANSBORDO:
+            h = max(0.0, float(alturas[MIN_CASAS_TRANSBORDO - 1]))
+            if h < SUBIDA_MAX_M:
+                limite = round(CHUVA_INICIO_MM + h * CHUVA_MM_POR_METRO)
+        casas = int((alturas < sub).sum()) if sub > 0 else 0
+        estado = "TRANSBORDA" if limite is not None and chuva_mm >= limite else "ATENCAO" if limite is not None and chuva_mm >= limite - 20 else "NORMAL"
+        out.append({"nome": rotulo, "casas_proximas": int(len(g)), "chuva_limite_mm": limite, "casas_atingidas": casas, "estado": estado})
+    return out
+
+
 @app.get("/api/hoje")
 def api_hoje():
     """Dados reais do dia: vazão prevista na entrada da Lagoa dos Patos, chuva e o nível medido do canal."""
@@ -304,6 +342,8 @@ def api_hoje():
         "chuva_dias": [{"data": x["data"], "mm": x["chuva_mm"], "prob_pct": x["prob_pct"]} for x in c["dias"]] if c else [],
         "chuva_atualizada_em": c["atualizado_em"] if c else None,
         "dias_vento_sul": c["dias_vento_sul"] if c else None,
+        "chuva_3d_mm": round(chuva_max_3dias(c)),
+        "canais": previsao_canais(chuva_max_3dias(c)),
         "vigilancia": hoje.vigilancia(vazao, c["chuva_7d_mm"] if c else None, nivel, arroio, c["dias"] if c else None),
     }
 

@@ -105,6 +105,11 @@ export interface Boletim {
   fonte: string
 }
 
+export interface ClasseVazao {
+  rotulo: 'normal' | 'acima do normal' | 'alta' | 'muito alta'
+  pct_dias: number
+}
+
 export interface Hoje {
   nivel_canal: { nivel_m: number; medido_em: string; fonte: string; responsavel: string | null } | null
   vazao_guaiba: {
@@ -115,9 +120,21 @@ export interface Hoje {
     data_pico: string
     pico_2024_m3s: number
     pct_2024: number
+    classe_hoje: ClasseVazao | null
+    classe_pico: ClasseVazao | null
+    referencia_p95_m3s: number | null
     serie: { data: string; m3s: number }[]
   } | null
-  arroio_pelotas: { ponto: string; pico_previsto_m3s: number; data_pico: string; pico_2024_m3s: number; pct_2024: number } | null
+  arroio_pelotas: {
+    ponto: string
+    pico_previsto_m3s: number
+    data_pico: string
+    pico_2024_m3s: number
+    pct_2024: number
+    classe_pico: ClasseVazao | null
+  } | null
+  chuva_3d_mm: number
+  canais: { nome: string; casas_proximas: number; chuva_limite_mm: number | null; casas_atingidas: number; estado: 'NORMAL' | 'ATENCAO' | 'TRANSBORDA' }[]
   chuva_7d_mm: number | null
   chuva_dias: { data: string; mm: number | null; prob_pct: number | null }[]
   chuva_atualizada_em: string | null

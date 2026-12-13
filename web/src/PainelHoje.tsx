@@ -1,5 +1,5 @@
 import { CloudRain, Eye, Gauge, ShieldCheck, Siren, Waves } from 'lucide-react'
-import type { Hoje } from './api'
+import type { ClasseVazao, Hoje } from './api'
 import { dec, num } from './api'
 
 const ESTADO = {
@@ -45,11 +45,19 @@ function ChuvaDias({ dias }: { dias: Hoje['chuva_dias'] }) {
   )
 }
 
-/** Gráfico simples da vazão (passado + previsão) com a linha do pico de 2024. */
+const COR_CLASSE: Record<ClasseVazao['rotulo'], string> = {
+  normal: 'bg-emerald-600',
+  'acima do normal': 'bg-sky-600',
+  alta: 'bg-amber-500',
+  'muito alta': 'bg-red-600',
+}
+
+/** Gráfico simples da vazão (passado + previsão) com a linha de vazão alta (só 5% dos dias passam dela). */
 function Grafico({ v }: { v: NonNullable<Hoje['vazao_guaiba']> }) {
   const W = 300
   const H = 70
-  const max = Math.max(v.pico_2024_m3s, ...v.serie.map((x) => x.m3s))
+  const ref = v.referencia_p95_m3s
+  const max = Math.max(ref ?? 0, ...v.serie.map((x) => x.m3s)) * 1.1
   const hoje = new Date().toISOString().slice(0, 10)
   const x = (i: number) => (i / Math.max(1, v.serie.length - 1)) * W
   const y = (m: number) => H - (m / max) * H
@@ -57,10 +65,14 @@ function Grafico({ v }: { v: NonNullable<Hoje['vazao_guaiba']> }) {
   const iHoje = Math.max(0, v.serie.findIndex((p) => p.data >= hoje))
   return (
     <svg viewBox={`0 0 ${W} ${H + 14}`} className="mt-2 w-full" role="img" aria-label="Vazão do Jacuí: últimos 7 dias e previsão de 15 dias">
-      <line x1={0} x2={W} y1={y(v.pico_2024_m3s)} y2={y(v.pico_2024_m3s)} stroke="#dc2626" strokeDasharray="4 3" strokeWidth={1.2} />
-      <text x={W} y={y(v.pico_2024_m3s) - 3} textAnchor="end" fontSize={9} fill="#dc2626">
-        pico de maio/2024
-      </text>
+      {ref && (
+        <>
+          <line x1={0} x2={W} y1={y(ref)} y2={y(ref)} stroke="#d97706" strokeDasharray="4 3" strokeWidth={1.2} />
+          <text x={4} y={y(ref) - 3} fontSize={9} fill="#b45309">
+            vazão alta (só 5% dos dias)
+          </text>
+        </>
+      )}
       <rect x={x(iHoje)} y={0} width={W - x(iHoje)} height={H} fill="#0369a1" opacity={0.06} />
       <polyline points={pts} fill="none" stroke="#0369a1" strokeWidth={2} />
       <line x1={x(iHoje)} x2={x(iHoje)} y1={0} y2={H} stroke="#334155" strokeWidth={1} />
@@ -115,13 +127,13 @@ export default function PainelHoje({ hoje, compacto }: { hoje: Hoje | null; comp
                 <div className="mt-1 text-sm">
                   Hoje: <b>{num(v.hoje_m3s)} m³/s</b> · previsão de subir até <b>{num(v.pico_previsto_m3s)} m³/s</b> em {dataCurta(v.data_pico)}
                 </div>
-                <div className="mt-1 h-2 rounded bg-slate-200">
-                  <div
-                    className={`h-2 rounded ${v.pct_2024 >= 60 ? 'bg-red-600' : v.pct_2024 >= 30 ? 'bg-amber-500' : 'bg-emerald-600'}`}
-                    style={{ width: `${Math.min(100, v.pct_2024)}%` }}
-                  />
-                </div>
-                <div className="mt-0.5 text-xs text-slate-500">rio Jacuí · o pico previsto equivale a {v.pct_2024}% do pico da enchente de 2024</div>
+                {v.classe_pico && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className={`rounded-full px-2 py-0.5 font-bold text-white ${COR_CLASSE[v.classe_pico.rotulo]}`}>vazão {v.classe_pico.rotulo}</span>
+                    <span className="text-slate-500">maior que em {v.classe_pico.pct_dias}% dos dias dos últimos 10 anos</span>
+                  </div>
+                )}
+                <div className="mt-0.5 text-xs text-slate-500">rio Jacuí, principal entrada de água da Lagoa dos Patos</div>
                 {!compacto && <Grafico v={v} />}
               </>
             ) : (
@@ -150,36 +162,58 @@ export default function PainelHoje({ hoje, compacto }: { hoje: Hoje | null; comp
             </div>
             {hoje.arroio_pelotas && (
               <div className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-600">
-                <b>Arroio Pelotas:</b> vazão prevista de até {dec(hoje.arroio_pelotas.pico_previsto_m3s, 0)} m³/s em {dataCurta(hoje.arroio_pelotas.data_pico)} —{' '}
-                {hoje.arroio_pelotas.pct_2024 >= 70 ? 'muito alta' : hoje.arroio_pelotas.pct_2024 >= 40 ? 'alta' : 'normal'}
-                <span className="text-slate-400"> (na enchente de 2024 chegou a {dec(hoje.arroio_pelotas.pico_2024_m3s, 0)})</span>
+                <b>Arroio Pelotas:</b> vazão prevista de até {dec(hoje.arroio_pelotas.pico_previsto_m3s, 0)} m³/s em {dataCurta(hoje.arroio_pelotas.data_pico)}
+                {hoje.arroio_pelotas.classe_pico && <> — <b>{hoje.arroio_pelotas.classe_pico.rotulo}</b> (comparado aos últimos 10 anos)</>}
               </div>
             )}
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-              <Gauge size={14} /> Canal São Gonçalo
+              <Gauge size={14} /> Canais e arroios da cidade
             </div>
-            {n ? (
-              <>
-                <div className="mt-1 text-2xl font-extrabold">{dec(n.nivel_m)} m</div>
-                <div className="text-xs text-slate-500">
-                  leitura da régua · {new Date(n.medido_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="mt-1 text-sm font-semibold text-slate-600">Aguardando leitura</div>
-                <div className="text-xs text-slate-500">a Defesa Civil registra o nível da régua na Sala de Situação</div>
-              </>
-            )}
+            <div className="mt-1 flex items-baseline justify-between gap-2 border-b border-slate-200 pb-1.5 text-sm">
+              <span>
+                <b>Canal São Gonçalo</b>
+                <span className="block text-[11px] text-slate-500">cheia da Lagoa · régua da Defesa Civil</span>
+              </span>
+              {n ? (
+                <span className="text-right">
+                  <b className="text-lg">{dec(n.nivel_m)} m</b>
+                  <span className="block text-[11px] text-slate-500">
+                    {new Date(n.medido_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-right text-xs font-semibold text-slate-500">aguardando leitura</span>
+              )}
+            </div>
+            <div className="mt-1.5 text-[11px] text-slate-500">Com a chuva prevista ({hoje.chuva_3d_mm} mm em 3 dias):</div>
+            <ul className="mt-1 space-y-1 text-sm">
+              {hoje.canais.map((c) => (
+                <li key={c.nome} className="flex items-center justify-between gap-2">
+                  <span className="leading-tight">
+                    {c.nome}
+                    <span className="block text-[11px] text-slate-500">
+                      {c.chuva_limite_mm !== null ? `transborda com ~${c.chuva_limite_mm} mm` : 'sem transbordo previsto no modelo'}
+                    </span>
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      c.estado === 'TRANSBORDA' ? 'bg-red-600 text-white' : c.estado === 'ATENCAO' ? 'bg-amber-400 text-amber-950' : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {c.estado === 'TRANSBORDA' ? `transborda · ${num(c.casas_atingidas)} casas` : c.estado === 'ATENCAO' ? 'atenção' : 'normal'}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
         {!compacto && (
           <p className="mt-3 text-xs text-slate-500">
             Dados reais, atualizados automaticamente: chuva prevista do{' '}
             <a className="underline" href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">Open-Meteo</a> (modelos meteorológicos ECMWF, GFS e outros) e vazão prevista dos rios do{' '}
-            <a className="underline" href="https://www.globalfloods.eu/" target="_blank" rel="noreferrer">GloFAS/Copernicus</a>. O nível do canal é registrado pela Defesa Civil. A enchente de 2024 aparece só como referência de comparação.
+            <a className="underline" href="https://www.globalfloods.eu/" target="_blank" rel="noreferrer">GloFAS/Copernicus</a>. O nível do canal é registrado pela Defesa Civil. O transbordo dos canais é estimado pelo relevo e pela chuva prevista (calibração inicial, a ajustar com a Defesa Civil).
           </p>
         )}
       </div>
