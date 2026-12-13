@@ -3,10 +3,15 @@
 @theme {
   --color-escudo: #102a43;
   --color-escudo-claro: #e8f1fa;
+  /* Cor de ação (verde-petróleo) e fundo da sugestão de UX */
+  --color-marca: #0f6b5c;
+  --color-marca-escuro: #0b5247;
+  --color-marca-claro: #dff3ee;
+  --color-fundo: #eef2f5;
 }
 
 html, body, #root { height: 100%; }
-body { @apply bg-slate-50 text-slate-800 antialiased; }
+body { @apply bg-fundo text-slate-800 antialiased; }
 .leaflet-container { font: inherit; }
 
 @media print {

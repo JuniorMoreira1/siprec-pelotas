@@ -60,7 +60,7 @@ export default function Passaporte() {
   return (
     <div className="mx-auto max-w-3xl bg-white p-6 print:p-0">
       <div className="nao-imprimir mb-4 flex flex-wrap gap-2">
-        <button onClick={() => window.print()} className="flex items-center gap-2 rounded-lg bg-escudo px-4 py-2 font-semibold text-white">
+        <button onClick={() => window.print()} className="flex items-center gap-2 rounded-xl bg-marca px-4 py-2 font-semibold text-white hover:bg-marca-escuro">
           <Printer size={16} /> Imprimir ou salvar PDF
         </button>
         <div className="flex items-center gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">

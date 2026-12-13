@@ -43,25 +43,25 @@ const EXEMPLOS: ResultadoBusca[] = [
 const VEREDITO = {
   CRITICO: {
     titulo: 'Risco crítico',
-    cor: 'from-red-600 to-red-700',
+    cor: 'bg-red-50 border-red-300 text-red-900', destaque: 'text-red-700', botao: 'bg-red-700 hover:bg-red-800',
     icone: <AlertTriangle size={34} />,
     frase: (d: Diagnostico) => `A água pode chegar a cerca de ${dec(d.lamina_estimada_m ?? 0, 1)} m no seu terreno. Prepare-se para sair de casa.`,
   },
   ATENCAO: {
     titulo: 'Atenção',
-    cor: 'from-amber-500 to-orange-600',
+    cor: 'bg-amber-50 border-amber-300 text-amber-950', destaque: 'text-amber-700', botao: 'bg-amber-600 hover:bg-amber-700',
     icone: <AlertTriangle size={34} />,
     frase: () => 'A água pode chegar perto da sua casa. Prepare-se e saia ao primeiro aviso da Defesa Civil.',
   },
   BAIXO: {
     titulo: 'Risco baixo',
-    cor: 'from-emerald-600 to-emerald-700',
+    cor: 'bg-emerald-50 border-emerald-300 text-emerald-950', destaque: 'text-emerald-700', botao: 'bg-marca hover:bg-marca-escuro',
     icone: <ShieldCheck size={34} />,
     frase: () => 'A água não deve chegar à sua casa. Mesmo assim, deixe seu plano pronto e acompanhe os avisos.',
   },
   SEM_DADO: {
     titulo: 'Sem dado do terreno',
-    cor: 'from-slate-500 to-slate-600',
+    cor: 'bg-slate-50 border-slate-300 text-slate-900', destaque: 'text-slate-700', botao: 'bg-slate-600 hover:bg-slate-700',
     icone: <AlertTriangle size={34} />,
     frase: () => 'Não temos a altura do terreno deste endereço. Siga os avisos da Defesa Civil.',
   },
@@ -186,7 +186,7 @@ function Bloco({ numero, titulo, children }: { numero: number; titulo: string; c
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center gap-2">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-escudo font-bold text-white">{numero}</span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-marca font-bold text-white">{numero}</span>
         <h3 className="text-xl font-bold">{titulo}</h3>
       </div>
       {children}
@@ -220,7 +220,7 @@ function useFala() {
   return { falando, falar, disponivel }
 }
 
-function BotaoAcao({ href, onClick, icone, children, cor = 'bg-white text-escudo ring-1 ring-slate-300 hover:bg-sky-50' }: {
+function BotaoAcao({ href, onClick, icone, children, cor = 'bg-white text-marca ring-1 ring-slate-300 hover:bg-marca-claro' }: {
   href?: string
   onClick?: () => void
   icone: React.ReactNode
@@ -276,9 +276,9 @@ export default function Morador({
 
   if (!diag && !carregando) {
     return (
-      <div className="flex flex-col gap-5 p-5 md:h-full md:overflow-y-auto md:p-6 [&>*]:shrink-0">
+      <div className="flex flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 md:p-6">
         <div>
-          <div className="text-sm font-bold uppercase tracking-wide text-escudo">SIPREC · Minha casa</div>
+          <div className="text-sm font-semibold text-slate-500">Endereço</div>
           <h2 className="text-3xl font-extrabold text-slate-900">Onde você mora?</h2>
           <p className="mt-2 text-lg text-slate-700">Digite o nome da sua rua e o número. Mostramos se a sua casa corre risco, o que fazer e para onde ir.</p>
         </div>
@@ -361,8 +361,8 @@ export default function Morador({
     .join('\n')
 
   return (
-    <div className="flex flex-col gap-4 p-4 md:h-full md:overflow-y-auto md:p-5 [&>*]:shrink-0">
-      <button onClick={onLimpar} className="flex items-center gap-1 self-start font-semibold text-escudo hover:underline">
+    <div className="flex flex-col gap-4">
+      <button onClick={onLimpar} className="flex items-center gap-1 self-start font-semibold text-marca hover:underline">
         <ArrowLeft size={18} /> Consultar outro endereço
       </button>
 
@@ -374,13 +374,13 @@ export default function Morador({
       </div>
 
       {/* Escolha simples: hoje (real) ou como em 2024 */}
-      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-200 p-1 font-bold" role="tablist" aria-label="Qual situação mostrar">
+      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1 font-bold" role="tablist" aria-label="Qual situação mostrar">
         <button
           role="tab"
           aria-selected={ehHoje}
           onClick={onUsarHoje}
           disabled={!hoje}
-          className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 ${ehHoje ? 'bg-white text-escudo shadow' : 'text-slate-600'}`}
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 ${ehHoje ? 'bg-marca-claro text-marca' : 'text-slate-600'}`}
         >
           <Radio size={16} /> Hoje
         </button>
@@ -388,35 +388,35 @@ export default function Morador({
           role="tab"
           aria-selected={eh2024}
           onClick={() => onCenario(EXEMPLO_2024)}
-          className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 ${eh2024 ? 'bg-white text-escudo shadow' : 'text-slate-600'}`}
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 ${eh2024 ? 'bg-marca-claro text-marca' : 'text-slate-600'}`}
         >
           <History size={16} /> Se for como em 2024
         </button>
       </div>
 
-      <div className={`rounded-2xl bg-gradient-to-br ${v.cor} p-5 text-white shadow-lg`}>
-        <div className="flex items-center gap-3">
+      <div className={`rounded-2xl border-2 ${v.cor} p-5`}>
+        <div className={`flex items-center gap-3 ${v.destaque}`}>
           {v.icone}
           <div>
-            <div className="font-medium opacity-90">Sua casa está em</div>
-            <div className="text-3xl font-extrabold uppercase tracking-wide">{v.titulo}</div>
+            <div className="font-medium text-slate-700">Sua casa está em</div>
+            <div className="text-3xl font-extrabold">{v.titulo}</div>
           </div>
         </div>
         <p className="mt-3 text-xl leading-snug">{v.frase(diag)}</p>
-        <div className="mt-3 rounded-xl bg-black/15 px-3 py-2">{contexto}</div>
+        <div className="mt-3 rounded-xl bg-white/80 px-3 py-2 text-slate-800 ring-1 ring-black/5">{contexto}</div>
         {ehHoje && hoje && hoje.vigilancia.estado !== 'NORMAL' && (
-          <div className="mt-2 rounded-xl bg-white/90 px-3 py-2 text-slate-900">
+          <div className="mt-2 rounded-xl bg-white px-3 py-2 text-slate-900 ring-1 ring-black/5">
             <b>Pelotas hoje: {hoje.vigilancia.estado === 'ALERTA' ? 'Alerta' : 'Em observação'}.</b>{' '}
             {diag && diag.nivel_alerta === 'BAIXO'
               ? 'A cidade tem áreas em risco, mas a sua casa não está entre elas. Acompanhe os avisos.'
               : 'Sua casa está entre as áreas em risco. Siga o plano abaixo.'}
           </div>
         )}
-        {semLeitura && <div className="mt-2 text-sm opacity-90">O nível do Canal São Gonçalo ainda não foi informado hoje pela Defesa Civil.</div>}
+        {semLeitura && <div className="mt-2 text-sm text-slate-700">O nível do Canal São Gonçalo ainda não foi informado hoje pela Defesa Civil.</div>}
         {disponivel && (
           <button
             onClick={() => falar(textoFala)}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white/20 px-3 py-3 text-lg font-bold hover:bg-white/30"
+            className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-lg font-bold text-white ${v.botao}`}
           >
             {falando ? <Square size={20} /> : <Volume2 size={22} />} {falando ? 'Parar de ler' : 'Ouvir em voz alta'}
           </button>
@@ -533,7 +533,7 @@ export default function Morador({
       <Bloco numero={3} titulo="Guarde e compartilhe seu plano">
         <p className="mb-3 text-lg text-slate-700">Quando a luz e a internet caírem, o plano continua no seu celular. Mande também para a sua família.</p>
         <div className="flex flex-col gap-2">
-          <BotaoAcao onClick={salvarPlano} icone={<Download size={22} />} cor="bg-escudo text-lg text-white shadow-lg hover:bg-sky-900">
+          <BotaoAcao onClick={salvarPlano} icone={<Download size={22} />} cor="bg-marca text-lg text-white shadow hover:bg-marca-escuro">
             Salvar meu plano offline
           </BotaoAcao>
           <BotaoAcao

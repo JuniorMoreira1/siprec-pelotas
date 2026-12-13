@@ -60,7 +60,7 @@ function Secao({ titulo, children, aberta = true, acao }: { titulo: string; chil
 function Resultado({ s, titulo }: { s: Situacao; titulo: string }) {
   return (
     <>
-      <div className={`rounded-2xl p-5 text-white shadow-lg ${s.cenario.dique_falha ? 'bg-gradient-to-br from-red-600 to-red-800' : 'bg-gradient-to-br from-escudo to-sky-800'}`}>
+      <div className={`rounded-2xl p-5 text-white shadow-lg ${s.cenario.dique_falha ? 'bg-gradient-to-br from-red-600 to-red-800' : 'bg-escudo'}`}>
         <div className="font-semibold opacity-90">{titulo}</div>
         <div className="text-sm opacity-80">{s.cenario.descricao}</div>
         {s.domicilios_atingidos === 0 ? (
@@ -289,7 +289,7 @@ function baixarCsv(s: Situacao) {
 function Acoes({ s, boletim, cenario }: { s: Situacao; boletim: Boletim | null; cenario: Cenario }) {
   const [copiado, setCopiado] = useState(false)
   const link = `${window.location.origin}/?aba=defesa&nivel=${cenario.nivel_m}&chuva=${cenario.chuva_mm}${cenario.dique_falha ? '&dique=falha' : ''}`
-  const btn = 'flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl bg-white px-2 py-2 text-sm font-bold text-escudo ring-1 ring-slate-300 hover:bg-sky-50'
+  const btn = 'flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl bg-white px-2 py-2 text-sm font-bold text-marca ring-1 ring-slate-300 hover:bg-marca-claro'
   return (
     <div className="grid grid-cols-3 gap-2">
       <button onClick={() => imprimir(s, boletim)} className={btn}>
@@ -446,7 +446,7 @@ function ConfirmarAbrigos({
       {dados.atualizado_em && conf.length > 0 && (
         <div className="text-sm text-slate-600">Atualizado em {new Date(dados.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</div>
       )}
-      <button onClick={() => setAberto((v) => !v)} className="mt-3 w-full rounded-xl bg-escudo px-4 py-2.5 text-lg font-bold text-white">
+      <button onClick={() => setAberto((v) => !v)} className="mt-3 w-full rounded-xl bg-marca px-4 py-2.5 text-lg font-bold text-white hover:bg-marca-escuro">
         {aberto ? 'Fechar lista' : conf.length ? 'Alterar abrigos confirmados' : 'Escolher os abrigos que vão abrir'}
       </button>
 
@@ -549,7 +549,7 @@ function RegistrarLeitura({ hoje, onNivelRegistrado }: { hoje: Hoje | null; onNi
           aria-label="Nível do canal em metros"
         />
         <span className="self-center text-lg text-slate-600">m</span>
-        <button onClick={registrar} disabled={salvando || !leitura} className="ml-auto rounded-xl bg-escudo px-5 py-2.5 text-lg font-bold text-white disabled:opacity-40">
+        <button onClick={registrar} disabled={salvando || !leitura} className="ml-auto rounded-xl bg-marca px-5 py-2.5 text-lg font-bold text-white hover:bg-marca-escuro disabled:opacity-40">
           {salvando ? 'Salvando…' : 'Registrar'}
         </button>
       </div>
@@ -618,16 +618,11 @@ export default function Sala({
 
   const s = situacao
   const e = hoje ? ESTADO[hoje.vigilancia.estado] : null
-  const tabCls = (a: Aba) => `flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 ${aba === a ? 'bg-white text-escudo shadow' : 'text-slate-600'}`
+  const tabCls = (a: Aba) => `flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 ${aba === a ? 'bg-marca-claro text-marca' : 'text-slate-600'}`
 
   return (
-    <div className="flex flex-col gap-4 p-4 md:h-full md:overflow-y-auto md:p-5 [&>*]:shrink-0">
-      <div>
-        <h2 className="text-2xl font-extrabold text-slate-900">Sala de Situação</h2>
-        <p className="text-slate-700"><b className="text-escudo">SIPREC</b> · Defesa Civil de Pelotas</p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-200 p-1 font-bold" role="tablist">
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1 font-bold" role="tablist">
         <button role="tab" aria-selected={aba === 'hoje'} onClick={() => trocar('hoje')} className={tabCls('hoje')}>
           <Radio size={16} /> Hoje
         </button>

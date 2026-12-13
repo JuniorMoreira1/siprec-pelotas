@@ -1,4 +1,4 @@
-import { Bot, Home, LifeBuoy, MonitorCog, Type } from 'lucide-react'
+import { Bot, CalendarDays, CloudRain, Home, LineChart, MapPin, ShieldCheck, ShieldX, Type, Waves } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Cenario, Diagnostico, Equipamento, Hoje, ResultadoBusca, Situacao } from './api'
 import { api } from './api'
@@ -172,101 +172,158 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
       return n
     })
 
-  const abaCls = (t: Tela) => `flex flex-col items-center gap-0.5 rounded-lg px-2 py-1 sm:flex-row sm:gap-1.5 sm:px-3 sm:py-1.5 ${tela === t ? 'bg-white text-escudo' : 'hover:bg-white/10'}`
+  const abaCls = (t: Tela) =>
+    `flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition ${
+      tela === t ? 'bg-marca-claro text-marca' : 'text-slate-600 hover:bg-slate-100'
+    }`
+  const titulo = tela === 'morador'
+    ? { h: 'Meu endereço', sub: 'Consulte seu risco e veja como se preparar.' }
+    : { h: 'Sala de Situação', sub: 'Acompanhe o dia, simule cenários de cheia e dimensione a resposta.' }
+  const mapaTitulo =
+    tela === 'morador' ? (diag ? `Mapa ${diag.domicilio.localidade ? `do ${diag.domicilio.localidade}` : 'do endereço'}` : 'Mapa de Pelotas') : 'Pelotas e entorno'
+
+  const nav = (
+    <nav className="flex gap-1" aria-label="Seções">
+      <button onClick={() => irPara('inicio')} className={abaCls('inicio')}>
+        <Home size={16} /> Início
+      </button>
+      <button onClick={() => irPara('morador')} className={abaCls('morador')}>
+        <MapPin size={16} /> Morador
+      </button>
+      <button onClick={() => irPara('defesa')} className={abaCls('defesa')}>
+        <LineChart size={16} /> <span className="hidden sm:inline">Sala de Situação</span>
+        <span className="sm:hidden">Sala</span>
+      </button>
+    </nav>
+  )
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-2 bg-escudo px-3 py-2.5 text-white sm:gap-3 sm:px-4">
-        <button onClick={() => irPara('inicio')} className="flex min-w-0 items-center gap-2">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow"><img src="/marca/simbolo.png" alt="Logo SIPREC" className="h-full w-full" /></span>
-          <span className="flex min-w-0 flex-col text-left leading-tight">
-            <span className="text-lg font-extrabold tracking-wide">SIPREC</span>
-            <span className="hidden truncate text-[11px] opacity-80 lg:block">Prevenção e resposta a eventos climáticos · Pelotas</span>
-          </span>
-        </button>
-        <nav className="ml-auto flex shrink-0 gap-1 rounded-xl bg-white/10 p-1 text-sm font-semibold">
-          <button onClick={() => irPara('inicio')} className={abaCls('inicio')} aria-label="Início">
-            <Home size={16} /> <span className="text-xs sm:text-sm">Início</span>
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 md:px-6">
+          <button onClick={() => irPara('inicio')} className="flex shrink-0 items-center gap-2" aria-label="SIPREC: página inicial">
+            <img src="/marca/simbolo.png" alt="" className="h-9 w-9" />
+            <span className="text-xl font-extrabold tracking-[0.12em] text-escudo">SIPREC</span>
           </button>
-          <button onClick={() => irPara('morador')} className={abaCls('morador')} aria-label="Minha casa">
-            <LifeBuoy size={16} /> <span className="text-xs sm:text-sm"><span className="hidden sm:inline">Minha </span>casa</span>
-          </button>
-          <button onClick={() => irPara('defesa')} className={abaCls('defesa')} aria-label="Defesa Civil">
-            <MonitorCog size={16} /> <span className="text-xs sm:text-sm">Defesa<span className="hidden sm:inline"> Civil</span></span>
-          </button>
-        </nav>
-        <button
-          onClick={aumentarLetra}
-          className="flex shrink-0 items-center gap-1 rounded-xl bg-amber-300 px-2.5 py-1.5 text-sm font-extrabold text-slate-900 hover:bg-amber-200"
-          title="Aumentar o tamanho da letra"
-          aria-label={`Tamanho da letra: ${letra}%. Toque para mudar.`}
-        >
-          <Type size={16} /> A+ <span className="hidden md:inline">Letra maior</span>
-          {letra > 100 && <span className="hidden text-xs opacity-80 sm:inline">{letra}%</span>}
-        </button>
-        {ia && tela === 'defesa' && (
-          <div
-            className="hidden items-center gap-1.5 rounded-full bg-violet-500/30 px-3 py-1 text-xs font-semibold ring-1 ring-violet-300/50 xl:flex"
-            title="Modelo de IA usado para escrever as explicações e o boletim"
-          >
-            <Bot size={14} />
-            {ia.modelo ? `IA ativa: ${ia.provedor === 'groq' ? 'gpt-oss-120b (Groq)' : 'Llama 3.2 (local)'}` : 'IA desligada (texto padrão)'}
+          <div className="mx-auto hidden md:block">{nav}</div>
+          <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
+            <span className="hidden items-center gap-1 text-sm font-medium text-slate-600 lg:flex">
+              <MapPin size={15} /> Pelotas, RS
+            </span>
+            <button
+              onClick={aumentarLetra}
+              className="flex items-center gap-1 rounded-full bg-amber-300 px-3 py-1.5 text-sm font-extrabold text-slate-900 hover:bg-amber-200"
+              title="Aumentar o tamanho da letra"
+              aria-label={`Tamanho da letra: ${letra}%. Toque para mudar.`}
+            >
+              <Type size={15} /> A+ <span className="hidden lg:inline">Letra maior</span>
+              {letra > 100 && <span className="text-xs opacity-80">{letra}%</span>}
+            </button>
           </div>
-        )}
+        </div>
+        <div className="border-t border-slate-100 px-3 py-1.5 md:hidden">{nav}</div>
       </header>
 
-      {tela === 'inicio' ? (
-        <main className="min-h-0 flex-1">
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        {tela === 'inicio' ? (
           <Inicio irPara={irPara} hoje={hoje} />
-        </main>
-      ) : (
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
-          <aside className="w-full shrink-0 border-slate-200 bg-slate-50 md:h-full md:w-[460px] md:border-r">
-            {tela === 'morador' ? (
-              <Morador
-                diag={diag}
-                carregando={carregando || (!!alvo && !pronto)}
-                iaPensando={iaPensando}
-                erro={erro}
-                cenario={cenario}
-                ehHoje={ehHoje}
-                hoje={hoje}
-                onCenario={setCenario}
-                onUsarHoje={usarHoje}
-                onEscolher={escolher}
-                onLimpar={() => setAlvo(null)}
-              />
-            ) : (
-              <Sala
-                situacao={situacao}
-                carregando={carregandoSala || !pronto}
-                cenario={cenario}
-                ehHoje={ehHoje}
-                hoje={hoje}
-                abaInicial={cenarioInicial ? 'simular' : 'hoje'}
-                onCenario={setCenario}
-                onUsarHoje={usarHoje}
-                onNivelRegistrado={carregarHoje}
-                onAbrigosConfirmados={() => setVersaoAbrigos((v) => v + 1)}
-                onFocar={focar}
-              />
-            )}
-          </aside>
-          <section ref={mapaRef} className="relative h-[65vh] shrink-0 md:h-auto md:min-h-0 md:flex-1">
-            <Mapa
-              visiveis={visiveis}
-              equipamentos={equipamentos}
-              diag={tela === 'morador' ? diag : null}
-              situacao={tela === 'defesa' ? situacao : null}
-              modo={tela === 'defesa' ? 'defesa' : 'morador'}
-              foco={foco}
-              canaisAlerta={tela === 'defesa' && ehHoje && hoje ? hoje.canais.filter((c) => c.estado !== 'NORMAL' && c.nomes_osm.length > 0).map((c) => ({ nome: c.nome, nomes_osm: c.nomes_osm, estado: c.estado as 'ATENCAO' | 'TRANSBORDA' })) : []}
-              onClick={clicarMapa}
-              onAlternar={alternar}
-            />
-          </section>
-        </main>
-      )}
+        ) : (
+          <div className="mx-auto max-w-7xl px-4 py-5 md:px-6 md:py-7">
+            <h1 className="text-3xl font-extrabold text-escudo md:text-4xl">{titulo.h}</h1>
+            <p className="mt-1 text-slate-600">{titulo.sub}</p>
+
+            {/* Barra de contexto: qual cenário está na tela */}
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm">
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${ehHoje ? 'bg-marca-claro text-marca' : 'bg-slate-100 text-slate-700'}`}>
+                {ehHoje ? 'Previsão real de hoje' : iguais(cenario, EXEMPLO_2024) ? 'Simulação histórica' : 'Simulação'}
+              </span>
+              <span className="flex items-center gap-1.5 font-semibold text-slate-800">
+                <CalendarDays size={15} className="text-slate-500" />
+                {ehHoje
+                  ? new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })
+                  : iguais(cenario, EXEMPLO_2024)
+                    ? 'Maio de 2024'
+                    : 'Cenário escolhido'}
+              </span>
+              <span className="flex items-center gap-1.5 font-semibold text-slate-800">
+                <Waves size={15} className="text-slate-500" /> Canal {cenario.nivel_m.toFixed(2).replace('.', ',')} m
+              </span>
+              <span className="flex items-center gap-1.5 font-semibold text-slate-800">
+                <CloudRain size={15} className="text-slate-500" /> Chuva {Math.round(cenario.chuva_mm)} mm
+              </span>
+              <span className={`flex items-center gap-1.5 font-semibold ${cenario.dique_falha ? 'text-red-700' : 'text-slate-800'}`}>
+                {cenario.dique_falha ? <ShieldX size={15} /> : <ShieldCheck size={15} className="text-slate-500" />}
+                {cenario.dique_falha ? 'Falha no dique' : 'Dique íntegro'}
+              </span>
+              {ia && tela === 'defesa' && (
+                <span className="ml-auto hidden items-center gap-1.5 rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-800 ring-1 ring-violet-200 lg:flex">
+                  <Bot size={13} />
+                  {ia.modelo ? `IA: ${ia.provedor === 'groq' ? 'gpt-oss-120b (Groq)' : 'Llama 3.2 (local)'}` : 'IA desligada (texto padrão)'}
+                </span>
+              )}
+            </div>
+
+            <div className="mt-5 grid gap-5 md:grid-cols-[minmax(360px,460px)_1fr]">
+              <div className="min-w-0">
+                {tela === 'morador' ? (
+                  <Morador
+                    diag={diag}
+                    carregando={carregando || (!!alvo && !pronto)}
+                    iaPensando={iaPensando}
+                    erro={erro}
+                    cenario={cenario}
+                    ehHoje={ehHoje}
+                    hoje={hoje}
+                    onCenario={setCenario}
+                    onUsarHoje={usarHoje}
+                    onEscolher={escolher}
+                    onLimpar={() => setAlvo(null)}
+                  />
+                ) : (
+                  <Sala
+                    situacao={situacao}
+                    carregando={carregandoSala || !pronto}
+                    cenario={cenario}
+                    ehHoje={ehHoje}
+                    hoje={hoje}
+                    abaInicial={cenarioInicial ? 'simular' : 'hoje'}
+                    onCenario={setCenario}
+                    onUsarHoje={usarHoje}
+                    onNivelRegistrado={carregarHoje}
+                    onAbrigosConfirmados={() => setVersaoAbrigos((v) => v + 1)}
+                    onFocar={focar}
+                  />
+                )}
+              </div>
+              <section ref={mapaRef} className="min-w-0">
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white md:sticky md:top-4">
+                  <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+                    <h2 className="font-bold text-escudo">{mapaTitulo}</h2>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Mapa de referência</span>
+                  </div>
+                  <div className="relative h-[60vh] md:h-[calc(100vh-150px)] md:max-h-[820px]">
+                    <Mapa
+                      visiveis={visiveis}
+                      equipamentos={equipamentos}
+                      diag={tela === 'morador' ? diag : null}
+                      situacao={tela === 'defesa' ? situacao : null}
+                      modo={tela === 'defesa' ? 'defesa' : 'morador'}
+                      foco={foco}
+                      canaisAlerta={tela === 'defesa' && ehHoje && hoje ? hoje.canais.filter((c) => c.estado !== 'NORMAL' && c.nomes_osm.length > 0).map((c) => ({ nome: c.nome, nomes_osm: c.nomes_osm, estado: c.estado as 'ATENCAO' | 'TRANSBORDA' })) : []}
+                      onClick={clicarMapa}
+                      onAlternar={alternar}
+                    />
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        )}
+        <footer className="mx-auto flex max-w-7xl flex-wrap justify-between gap-2 border-t border-slate-200 px-4 py-4 text-xs text-slate-500 md:px-6">
+          <span>SIPREC · Sistema Integrado de Prevenção e Resposta a Eventos Climáticos</span>
+          <span>Pelotas, Rio Grande do Sul</span>
+        </footer>
+      </main>
     </div>
   )
 }
