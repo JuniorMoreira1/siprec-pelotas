@@ -1,8 +1,10 @@
-import { AlertTriangle, Bot, Building2, CloudRain, Copy, Home, Loader2, ShieldAlert, Users } from 'lucide-react'
+import { AlertTriangle, Bot, Building2, Copy, Gauge, Home, Loader2, ShieldAlert, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { Boletim, Cenario, Clima, Situacao } from './api'
+import type { Boletim, Cenario, Hoje, Situacao } from './api'
 import { TIPO_EQ, api, dec, num } from './api'
-import { CartaoIA, PRESETS } from './Morador'
+import type { Preset } from './Morador'
+import { CartaoIA } from './Morador'
+import PainelHoje from './PainelHoje'
 
 function Kpi({ icone, rotulo, valor, detalhe, destaque }: { icone: React.ReactNode; rotulo: string; valor: string; detalhe?: string; destaque?: boolean }) {
   return (
@@ -30,23 +32,39 @@ export default function Sala({
   carregando,
   cenario,
   onCenario,
+  presets,
+  hoje,
+  onNivelRegistrado,
 }: {
+  presets: Preset[]
+  hoje: Hoje | null
+  onNivelRegistrado: () => void
   situacao: Situacao | null
   carregando: boolean
   cenario: Cenario
   onCenario: (c: Cenario) => void
 }) {
   const [nivel, setNivel] = useState(cenario.nivel_m)
-  const [clima, setClima] = useState<Clima | null>(null)
+  const [leitura, setLeitura] = useState('')
+  const [salvando, setSalvando] = useState(false)
   const [boletim, setBoletim] = useState<Boletim | null>(null)
   const [gerando, setGerando] = useState(false)
   const [copiado, setCopiado] = useState(false)
 
   useEffect(() => setNivel(cenario.nivel_m), [cenario.nivel_m])
   useEffect(() => setBoletim(null), [cenario.nivel_m, cenario.dique_falha])
-  useEffect(() => {
-    api.clima().then(setClima).catch(() => {})
-  }, [])
+  const registrar = () => {
+    const v = Number(leitura.replace(',', '.'))
+    if (!Number.isFinite(v)) return
+    setSalvando(true)
+    api
+      .registrarNivel(v)
+      .then(() => {
+        setLeitura('')
+        onNivelRegistrado()
+      })
+      .finally(() => setSalvando(false))
+  }
 
   const gerarBoletim = () => {
     setGerando(true)
@@ -67,10 +85,37 @@ export default function Sala({
         <p className="text-slate-600">Simule a cheia e veja o impacto antes que ela aconteça.</p>
       </div>
 
+      <PainelHoje hoje={hoje} compacto />
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex items-center gap-2 font-bold">
+          <Gauge size={18} /> Registrar a leitura de hoje
+        </div>
+        <p className="mt-1 text-sm text-slate-600">Nível do Canal São Gonçalo lido na régua. Vira o cenário "Hoje" para toda a população.</p>
+        <div className="mt-2 flex gap-2">
+          <input
+            value={leitura}
+            onChange={(e) => setLeitura(e.target.value)}
+            inputMode="decimal"
+            placeholder="ex.: 1,20"
+            className="w-28 rounded-xl border-2 border-slate-300 px-3 py-2 outline-none focus:border-escudo"
+            aria-label="Nível do canal em metros"
+          />
+          <span className="self-center text-slate-500">m</span>
+          <button
+            onClick={registrar}
+            disabled={salvando || !leitura}
+            className="ml-auto rounded-xl bg-escudo px-4 py-2 font-semibold text-white disabled:opacity-40"
+          >
+            {salvando ? 'Salvando…' : 'Registrar'}
+          </button>
+        </div>
+      </div>
+
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-2 font-bold">Escolha o cenário</div>
         <div className="grid gap-2">
-          {PRESETS.map((p) => {
+          {presets.map((p) => {
             const ativo = p.c.nivel_m === cenario.nivel_m && p.c.dique_falha === cenario.dique_falha
             return (
               <button
@@ -108,11 +153,6 @@ export default function Sala({
             Considerar falha no dique
           </label>
         </details>
-        {clima && (
-          <div className="mt-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            <CloudRain size={14} /> Previsão real (Open-Meteo): {dec(clima.chuva_7d_mm, 0)} mm de chuva em 7 dias · sinal {clima.sinal.toLowerCase()}
-          </div>
-        )}
       </div>
 
       {!s ? (

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 import unicodedata
@@ -12,7 +13,7 @@ import httpx
 import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -271,6 +272,43 @@ def clima():
     }
     _clima_cache.update(t=time.time(), dados=dados)
     return dados
+
+
+# ------------------------------------------------------------------ situação de hoje
+class LeituraNivel(BaseModel):
+    nivel_m: float = Field(..., ge=-1, le=6)
+    responsavel: str | None = None
+
+
+@app.get("/api/hoje")
+def api_hoje():
+    """Dados reais do dia: vazão prevista na entrada da Lagoa dos Patos, chuva e o nível medido do canal."""
+    import hoje
+
+    try:
+        c = clima()
+    except HTTPException:
+        c = None
+    vazao = hoje.vazao_guaiba()
+    nivel = hoje.nivel_registrado()
+    return {
+        "nivel_canal": nivel,
+        "vazao_guaiba": vazao,
+        "chuva_7d_mm": c["chuva_7d_mm"] if c else None,
+        "dias_vento_sul": c["dias_vento_sul"] if c else None,
+        "vigilancia": hoje.vigilancia(vazao, c["chuva_7d_mm"] if c else None, nivel),
+    }
+
+
+@app.post("/api/hoje/nivel")
+def api_registrar_nivel(leitura: LeituraNivel, x_token: str | None = Header(default=None)):
+    """A Defesa Civil registra a leitura da régua do Canal São Gonçalo. Em produção, defina DEFESA_CIVIL_TOKEN."""
+    import hoje
+
+    token = os.getenv("DEFESA_CIVIL_TOKEN")
+    if token and x_token != token:
+        raise HTTPException(401, "Token da Defesa Civil inválido.")
+    return hoje.registrar_nivel(leitura.nivel_m, leitura.responsavel)
 
 
 # ------------------------------------------------------------------ frontend compilado

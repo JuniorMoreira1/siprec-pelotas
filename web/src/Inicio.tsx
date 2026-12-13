@@ -1,7 +1,6 @@
-import { Bot, Building2, ClipboardCheck, CloudRain, Home, MapPinned, MonitorCog, ShieldCheck, WifiOff } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import type { Clima } from './api'
-import { api, dec } from './api'
+import { Bot, Building2, ClipboardCheck, Home, MapPinned, MonitorCog, ShieldCheck, WifiOff } from 'lucide-react'
+import type { Hoje } from './api'
+import PainelHoje from './PainelHoje'
 
 function Entrega({ icone, titulo, texto }: { icone: React.ReactNode; titulo: string; texto: string }) {
   return (
@@ -13,15 +12,10 @@ function Entrega({ icone, titulo, texto }: { icone: React.ReactNode; titulo: str
   )
 }
 
-export default function Inicio({ irPara }: { irPara: (t: 'morador' | 'defesa') => void }) {
-  const [clima, setClima] = useState<Clima | null>(null)
-  useEffect(() => {
-    api.clima().then(setClima).catch(() => {})
-  }, [])
-
+export default function Inicio({ irPara, hoje }: { irPara: (t: 'morador' | 'defesa') => void; hoje: Hoje | null }) {
   return (
     <div className="h-full overflow-y-auto">
-      <section className="bg-gradient-to-br from-escudo via-sky-900 to-sky-700 px-6 py-12 text-white md:py-16">
+      <section className="bg-gradient-to-br from-escudo via-sky-900 to-sky-700 px-6 pb-28 pt-12 text-white md:pt-16">
         <div className="mx-auto max-w-5xl">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm">
             <ShieldCheck size={16} /> Preparação para cheias em Pelotas
@@ -71,16 +65,13 @@ export default function Inicio({ irPara }: { irPara: (t: 'morador' | 'defesa') =
             </button>
           </div>
 
-          {clima && (
-            <div className="mt-6 inline-flex items-center gap-2 rounded-lg bg-black/20 px-3 py-2 text-sm text-sky-100">
-              <CloudRain size={16} /> Previsão para os próximos 7 dias: {dec(clima.chuva_7d_mm, 0)} mm de chuva em Pelotas · sinal{' '}
-              <b className="text-white">{clima.sinal.toLowerCase()}</b> (Open-Meteo)
-            </div>
-          )}
         </div>
       </section>
 
       <section className="mx-auto max-w-5xl px-6 py-10">
+        <div className="-mt-20 mb-10">
+          <PainelHoje hoje={hoje} />
+        </div>
         <h2 className="text-2xl font-extrabold text-slate-900">O que o sistema entrega</h2>
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Entrega icone={<MapPinned size={22} />} titulo="Risco da sua casa" texto="Para cada um dos 165.896 domicílios de Pelotas, com base no relevo e na cheia de 2024." />
@@ -110,7 +101,7 @@ export default function Inicio({ irPara }: { irPara: (t: 'morador' | 'defesa') =
             </div>
           </div>
           <p className="mt-4 text-sm text-slate-600">
-            Modelo de código aberto <b>Llama</b>, rodando no próprio servidor, sem enviar dados para fora. Quem decide o nível de risco e o abrigo são{' '}
+            Modelo de código aberto <b>Llama 3.3</b>, acessado pelo Groq (plano gratuito). Por ser aberto, também pode rodar no servidor da Prefeitura, sem nuvem. Quem decide o nível de risco e o abrigo são{' '}
             <b>regras técnicas auditáveis</b>; a IA explica e comunica.
           </p>
         </div>

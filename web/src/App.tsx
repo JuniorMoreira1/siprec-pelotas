@@ -1,11 +1,12 @@
 import { Bot, Home, LifeBuoy, MonitorCog } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import type { Cenario, Diagnostico, Equipamento, ResultadoBusca, Situacao } from './api'
+import type { Cenario, Diagnostico, Equipamento, Hoje, ResultadoBusca, Situacao } from './api'
 import { api } from './api'
 import Inicio from './Inicio'
 import type { Camada } from './Mapa'
 import Mapa from './Mapa'
-import Morador from './Morador'
+import type { Preset } from './Morador'
+import Morador, { PRESETS } from './Morador'
 import Passaporte from './Passaporte'
 import Sala from './Sala'
 
@@ -19,10 +20,11 @@ export default function App() {
     <Principal
       codInicial={params.get('cod')}
       telaInicial={aba === 'defesa' ? 'defesa' : aba === 'morador' || params.get('cod') ? 'morador' : 'inicio'}
-      cenarioInicial={{
-        nivel_m: Number(params.get('nivel') ?? 3.13),
-        dique_falha: params.get('dique') === 'falha',
-      }}
+      cenarioInicial={
+        params.get('nivel') || params.get('dique')
+          ? { nivel_m: Number(params.get('nivel') ?? 3.13), dique_falha: params.get('dique') === 'falha' }
+          : null
+      }
     />
   )
 }
@@ -30,9 +32,10 @@ export default function App() {
 const CAMADAS_MORADOR = new Set<Camada>(['cota02', 'cota24', 'alagadas', 'abrigos'])
 const CAMADAS_DEFESA = new Set<Camada>(['cota02', 'cota24', 'alagadas'])
 
-function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: string | null; telaInicial: Tela; cenarioInicial: Cenario }) {
+function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: string | null; telaInicial: Tela; cenarioInicial: Cenario | null }) {
   const [tela, setTela] = useState<Tela>(telaInicial)
-  const [cenario, setCenario] = useState<Cenario>(cenarioInicial)
+  const [cenario, setCenario] = useState<Cenario>(cenarioInicial ?? PRESETS[1].c)
+  const [hoje, setHoje] = useState<Hoje | null>(null)
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([])
   const [visiveis, setVisiveis] = useState<Set<Camada>>(telaInicial === 'defesa' ? CAMADAS_DEFESA : CAMADAS_MORADOR)
   const [alvo, setAlvo] = useState<{ cod_unico?: number; lat?: number; lon?: number } | null>(codInicial ? { cod_unico: Number(codInicial) } : null)
@@ -47,7 +50,32 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
   useEffect(() => {
     fetch('/data/equipamentos.json').then((r) => r.json()).then(setEquipamentos).catch(() => {})
     api.ia().then(setIa).catch(() => {})
+    carregarHoje(!cenarioInicial)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Com leitura registrada pela Defesa Civil, o cenário padrão passa a ser o de hoje.
+  function carregarHoje(aplicarCenario: boolean) {
+    api
+      .hoje()
+      .then((h) => {
+        setHoje(h)
+        if (aplicarCenario && h.nivel_canal) setCenario({ nivel_m: h.nivel_canal.nivel_m, dique_falha: false })
+      })
+      .catch(() => {})
+  }
+
+  const presets: Preset[] = hoje?.nivel_canal
+    ? [
+        {
+          id: 'hoje',
+          rotulo: 'Hoje',
+          detalhe: `canal medido a ${hoje.nivel_canal.nivel_m.toFixed(2).replace('.', ',')} m`,
+          c: { nivel_m: hoje.nivel_canal.nivel_m, dique_falha: false },
+        },
+        ...PRESETS,
+      ]
+    : PRESETS
 
   // 1) resposta imediata das regras; 2) a IA reescreve a explicação quando ficar pronta.
   useEffect(() => {
@@ -141,14 +169,14 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
             title="Modelo de IA usado para escrever as explicações e o boletim"
           >
             <Bot size={14} />
-            {ia.modelo ? `IA ativa: ${ia.modelo.startsWith('llama3.2') ? 'Llama 3.2 (local)' : ia.modelo}` : 'IA desligada (texto padrão)'}
+            {ia.modelo ? `IA ativa: ${ia.provedor === 'groq' ? 'Llama 3.3 70B (Groq)' : 'Llama 3.2 (local)'}` : 'IA desligada (texto padrão)'}
           </div>
         )}
       </header>
 
       {tela === 'inicio' ? (
         <main className="min-h-0 flex-1">
-          <Inicio irPara={irPara} />
+          <Inicio irPara={irPara} hoje={hoje} />
         </main>
       ) : (
         <main className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
@@ -163,9 +191,10 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
                 onCenario={setCenario}
                 onEscolher={escolher}
                 onLimpar={() => setAlvo(null)}
+                presets={presets}
               />
             ) : (
-              <Sala situacao={situacao} carregando={carregandoSala} cenario={cenario} onCenario={setCenario} />
+              <Sala situacao={situacao} carregando={carregandoSala} cenario={cenario} onCenario={setCenario} presets={presets} hoje={hoje} onNivelRegistrado={() => carregarHoje(true)} />
             )}
           </aside>
           <section className="relative min-h-0 flex-1">

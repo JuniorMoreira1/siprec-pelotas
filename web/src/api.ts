@@ -101,6 +101,23 @@ export interface Boletim {
   fonte: string
 }
 
+export interface Hoje {
+  nivel_canal: { nivel_m: number; medido_em: string; fonte: string; responsavel: string | null } | null
+  vazao_guaiba: {
+    fonte: string
+    ponto: string
+    hoje_m3s: number
+    pico_previsto_m3s: number
+    data_pico: string
+    pico_2024_m3s: number
+    pct_2024: number
+    serie: { data: string; m3s: number }[]
+  } | null
+  chuva_7d_mm: number | null
+  dias_vento_sul: number | null
+  vigilancia: { estado: 'NORMAL' | 'OBSERVACAO' | 'ALERTA'; texto: string; motivos: string[] }
+}
+
 export interface Clima {
   chuva_7d_mm: number
   dias_vento_sul: number
@@ -129,6 +146,13 @@ export const api = {
     fetch(`/api/situacao?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}`).then(json<Situacao>),
   clima: () => fetch('/api/clima').then(json<Clima>),
   boletim: (c: Cenario) => fetch(`/api/boletim?nivel_m=${c.nivel_m}&dique_falha=${c.dique_falha}`).then(json<Boletim>),
+  hoje: () => fetch('/api/hoje').then(json<Hoje>),
+  registrarNivel: (nivel_m: number) =>
+    fetch('/api/hoje/nivel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nivel_m }),
+    }).then(json<Hoje['nivel_canal']>),
   ia: () => fetch('/api/ia').then(json<{ provedor: string; modelo: string | null }>),
 }
 

@@ -18,7 +18,9 @@ import { api, dec, metros, num } from './api'
 
 export const CHAVE_PASSAPORTE = 'escudo:passaporte'
 
-export const PRESETS: { id: string; rotulo: string; detalhe: string; c: Cenario }[] = [
+export type Preset = { id: string; rotulo: string; detalhe: string; c: Cenario }
+
+export const PRESETS: Preset[] = [
   { id: 'moderada', rotulo: 'Cheia moderada', detalhe: 'canal a 2,0 m', c: { nivel_m: 2.0, dique_falha: false } },
   { id: '2024', rotulo: 'Cheia igual a maio/2024', detalhe: 'canal a 3,13 m', c: { nivel_m: 3.13, dique_falha: false } },
   { id: 'falha', rotulo: 'Maio/2024 com falha no dique', detalhe: 'pior cenário', c: { nivel_m: 3.13, dique_falha: true } },
@@ -185,7 +187,9 @@ export default function Morador({
   onCenario,
   onEscolher,
   onLimpar,
+  presets,
 }: {
+  presets: Preset[]
   diag: Diagnostico | null
   carregando: boolean
   iaPensando: boolean
@@ -204,7 +208,7 @@ export default function Morador({
     window.open('/?passaporte=1', '_blank')
   }
 
-  const presetAtual = PRESETS.find((p) => p.c.nivel_m === cenario.nivel_m && p.c.dique_falha === cenario.dique_falha)
+  const presetAtual = presets.find((p) => p.c.nivel_m === cenario.nivel_m && p.c.dique_falha === cenario.dique_falha)
 
   if (!diag && !carregando) {
     return (
@@ -283,13 +287,13 @@ export default function Morador({
           <select
             value={presetAtual?.id ?? ''}
             onChange={(e) => {
-              const p = PRESETS.find((x) => x.id === e.target.value)
+              const p = presets.find((x) => x.id === e.target.value)
               if (p) onCenario(p.c)
             }}
             className="rounded-md bg-white/95 px-2 py-1 font-semibold text-slate-900"
           >
             {!presetAtual && <option value="">Canal a {dec(cenario.nivel_m)} m</option>}
-            {PRESETS.map((p) => (
+            {presets.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.rotulo} ({p.detalhe})
               </option>
