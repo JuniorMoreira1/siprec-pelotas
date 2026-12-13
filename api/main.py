@@ -290,13 +290,15 @@ def api_hoje():
     except HTTPException:
         c = None
     vazao = hoje.vazao_guaiba()
+    arroio = hoje.vazao_arroio()
     nivel = hoje.nivel_registrado()
     return {
         "nivel_canal": nivel,
         "vazao_guaiba": vazao,
+        "arroio_pelotas": arroio,
         "chuva_7d_mm": c["chuva_7d_mm"] if c else None,
         "dias_vento_sul": c["dias_vento_sul"] if c else None,
-        "vigilancia": hoje.vigilancia(vazao, c["chuva_7d_mm"] if c else None, nivel),
+        "vigilancia": hoje.vigilancia(vazao, c["chuva_7d_mm"] if c else None, nivel, arroio),
     }
 
 

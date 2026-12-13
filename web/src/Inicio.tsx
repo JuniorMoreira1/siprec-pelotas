@@ -101,7 +101,7 @@ export default function Inicio({ irPara, hoje }: { irPara: (t: 'morador' | 'defe
             </div>
           </div>
           <p className="mt-4 text-sm text-slate-600">
-            Modelo de código aberto <b>Llama 3.3</b>, acessado pelo Groq (plano gratuito). Por ser aberto, também pode rodar no servidor da Prefeitura, sem nuvem. Quem decide o nível de risco e o abrigo são{' '}
+            Modelo de código aberto <b>gpt-oss-120b</b> (pesos abertos, licença Apache 2.0), acessado pelo Groq no plano gratuito. Por ser aberto, também pode rodar no servidor da Prefeitura, sem nuvem. Quem decide o nível de risco e o abrigo são{' '}
             <b>regras técnicas auditáveis</b>; a IA explica e comunica.
           </p>
         </div>

@@ -140,7 +140,7 @@ export function CartaoIA({
           </div>
           {titulo}
         </div>
-        <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">IA · Llama</span>
+        <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">IA · gpt-oss</span>
       </div>
       {pensando && !ehIA ? (
         <div className="mt-3 space-y-2">
@@ -159,7 +159,7 @@ export function CartaoIA({
       )}
       <p className="mt-3 text-xs text-slate-500">
         {ehIA || pensando
-          ? 'Escrito por IA (modelo aberto Llama) a partir dos dados oficiais. Os números e o nível de risco vêm de regras técnicas, não da IA.'
+          ? 'Escrito por IA (modelo aberto gpt-oss-120b) a partir dos dados oficiais. Os números e o nível de risco vêm de regras técnicas, não da IA.'
           : 'IA indisponível no momento: texto padrão gerado pelas regras técnicas.'}
       </p>
     </div>

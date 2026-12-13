@@ -81,10 +81,21 @@ export default function PainelHoje({ hoje, compacto }: { hoje: Hoje | null; comp
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-              <CloudRain size={14} /> Chuva prevista em Pelotas
+              <CloudRain size={14} /> Chuva e arroios de Pelotas
             </div>
             <div className="mt-1 text-2xl font-extrabold">{hoje.chuva_7d_mm !== null ? `${dec(hoje.chuva_7d_mm, 0)} mm` : '—'}</div>
             <div className="text-xs text-slate-500">próximos 7 dias · {hoje.dias_vento_sul ?? 0} dia(s) com vento sul</div>
+            {hoje.arroio_pelotas && (
+              <div className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-600">
+                <b>Arroio Pelotas</b> (chuva local): até {hoje.arroio_pelotas.pct_2024}% do pico de 2024
+                <div className="mt-1 h-1.5 rounded bg-slate-200">
+                  <div
+                    className={`h-1.5 rounded ${hoje.arroio_pelotas.pct_2024 >= 70 ? 'bg-red-600' : hoje.arroio_pelotas.pct_2024 >= 40 ? 'bg-amber-500' : 'bg-emerald-600'}`}
+                    style={{ width: `${Math.min(100, hoje.arroio_pelotas.pct_2024)}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">

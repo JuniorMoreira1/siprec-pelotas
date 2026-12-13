@@ -23,7 +23,38 @@ FUSO = ZoneInfo("America/Sao_Paulo")
 GUAIBA = {"latitude": -29.95, "longitude": -51.30}
 PICO_2024_M3S = 14420.0  # pico diário do mesmo ponto no GloFAS, em 14/05/2024
 
+ARROIO = {"latitude": -31.70, "longitude": -52.30}
+PICO_2024_ARROIO_M3S = 149.0  # pico diário do Arroio Pelotas no GloFAS, em 02/05/2024
+
 _cache: dict = {}
+
+
+def vazao_arroio() -> dict | None:
+    """Arroio Pelotas: responde à chuva local em 1 a 3 dias (em 2024, pico em 02/05, dez dias antes do canal)."""
+    if _cache.get("ta", 0) > time.time() - 3600:
+        return _cache["arroio"]
+    try:
+        r = httpx.get(
+            "https://flood-api.open-meteo.com/v1/flood",
+            params={**ARROIO, "daily": "river_discharge", "forecast_days": 15},
+            timeout=15,
+        )
+        r.raise_for_status()
+        d = r.json()["daily"]
+    except Exception as e:  # noqa: BLE001
+        print(f"[hoje] arroio indisponível: {e}")
+        return None
+    serie = [(t, v or 0) for t, v in zip(d["time"], d["river_discharge"])]
+    data, pico = max(serie, key=lambda x: x[1])
+    dados = {
+        "ponto": "Arroio Pelotas",
+        "pico_previsto_m3s": round(pico, 1),
+        "data_pico": data,
+        "pico_2024_m3s": PICO_2024_ARROIO_M3S,
+        "pct_2024": round(100 * pico / PICO_2024_ARROIO_M3S),
+    }
+    _cache.update(ta=time.time(), arroio=dados)
+    return dados
 
 
 def nivel_registrado() -> dict | None:
@@ -78,7 +109,7 @@ def vazao_guaiba() -> dict | None:
     return dados
 
 
-def vigilancia(vazao: dict | None, chuva_7d_mm: float | None, nivel: dict | None) -> dict:
+def vigilancia(vazao: dict | None, chuva_7d_mm: float | None, nivel: dict | None, arroio: dict | None = None) -> dict:
     """Combina os sinais em um nível de vigilância. Regra simples e explícita, ajustável pela Defesa Civil."""
     motivos = []
     pontos = 0
@@ -90,6 +121,9 @@ def vigilancia(vazao: dict | None, chuva_7d_mm: float | None, nivel: dict | None
         elif p >= 30:
             pontos += 1
             motivos.append(f"Vazão prevista no Jacuí chega a {p}% do pico de 2024.")
+    if arroio and arroio["pct_2024"] >= 40:
+        pontos += 1 if arroio["pct_2024"] < 70 else 2
+        motivos.append(f"Arroio Pelotas pode chegar a {arroio['pct_2024']}% do pico de 2024 (chuva local).")
     if chuva_7d_mm is not None:
         if chuva_7d_mm >= 150:
             pontos += 2

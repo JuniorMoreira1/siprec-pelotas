@@ -169,7 +169,7 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
             title="Modelo de IA usado para escrever as explicações e o boletim"
           >
             <Bot size={14} />
-            {ia.modelo ? `IA ativa: ${ia.provedor === 'groq' ? 'Llama 3.3 70B (Groq)' : 'Llama 3.2 (local)'}` : 'IA desligada (texto padrão)'}
+            {ia.modelo ? `IA ativa: ${ia.provedor === 'groq' ? 'gpt-oss-120b (Groq)' : 'Llama 3.2 (local)'}` : 'IA desligada (texto padrão)'}
           </div>
         )}
       </header>

@@ -45,7 +45,7 @@ def _provedor() -> tuple[str, str, dict] | None:
     if os.getenv("GROQ_API_KEY"):
         return (
             "https://api.groq.com/openai/v1/chat/completions",
-            os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+            os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
             {"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"},
         )
     if os.getenv("OLLAMA_URL"):
@@ -55,6 +55,11 @@ def _provedor() -> tuple[str, str, dict] | None:
             {},
         )
     return None
+
+
+def _extras(modelo: str) -> dict:
+    """Modelos de raciocínio (gpt-oss) gastam tokens pensando: pedimos esforço baixo para responder rápido."""
+    return {"reasoning_effort": "low"} if "gpt-oss" in modelo else {}
 
 
 def nome_provedor() -> str:
@@ -79,7 +84,8 @@ def gerar_orientacao(contexto: dict) -> dict:
                 json={
                     "model": modelo,
                     "temperature": 0.2,
-                    "max_tokens": 220,
+                    "max_tokens": 1500,
+                    **_extras(modelo),
                     "response_format": {"type": "json_object"},
                     "messages": [
                         {"role": "system", "content": SISTEMA},
@@ -146,6 +152,10 @@ sem inventar outros. Responda SOMENTE com JSON:
  "sms": "mensagem de alerta à população com até 160 caracteres, sem números de telefone"}"""
 
 
+def _milhar(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
 def boletim_padrao(s: dict) -> dict:
     micros = ", ".join(m["nome"] for m in s["por_microrregiao"][:3]) or "as áreas baixas"
     eqs = ", ".join(e["nome"] for e in s["equipamentos_atingidos"][:2])
@@ -153,13 +163,13 @@ def boletim_padrao(s: dict) -> dict:
     if eqs:
         prios.append(f"Planejar a evacuação e a realocação de atendimentos de {eqs}.")
     if s["pessoas_sem_vaga"] > 0:
-        prios.append(f"Abrir abrigos adicionais: faltam vagas para cerca de {s['pessoas_sem_vaga']:,} pessoas.".replace(",", "."))
+        prios.append(f"Abrir abrigos adicionais: faltam vagas para cerca de {_milhar(s['pessoas_sem_vaga'])} pessoas.")
     else:
         prios.append("Confirmar a abertura e a equipe dos abrigos indicados.")
     return {
         "resumo": (
-            f"{s['cenario']['descricao']}: cerca de {s['domicilios_atingidos']:,} domicílios e "
-            f"{s['pessoas_estimadas']:,} pessoas seriam atingidos.".replace(",", ".")
+            f"{s['cenario']['descricao']}: cerca de {_milhar(s['domicilios_atingidos'])} domicílios e "
+            f"{_milhar(s['pessoas_estimadas'])} pessoas seriam atingidos."
         ),
         "prioridades": prios[:3],
         "sms": f"Defesa Civil Pelotas: risco de cheia em {micros}. Prepare-se e siga para o abrigo indicado ao aviso oficial."[:160],
@@ -192,7 +202,8 @@ def gerar_boletim(s: dict) -> dict:
                 json={
                     "model": modelo,
                     "temperature": 0.2,
-                    "max_tokens": 350,
+                    "max_tokens": 2000,
+                    **_extras(modelo),
                     "response_format": {"type": "json_object"},
                     "messages": [
                         {"role": "system", "content": SISTEMA_BOLETIM},
