@@ -1,4 +1,4 @@
-import { Bot, Building2, ClipboardCheck, Download, LineChart, MapPinned, Search, WifiOff } from 'lucide-react'
+import { Building2, ClipboardCheck, Download, MapPinned, Search, WifiOff } from 'lucide-react'
 import type { Hoje } from './api'
 import PainelHoje from './PainelHoje'
 
@@ -40,7 +40,7 @@ function Orla() {
   )
 }
 
-export default function Inicio({ irPara, hoje }: { irPara: (t: 'morador' | 'defesa') => void; hoje: Hoje | null }) {
+export default function Inicio({ irPara, hoje }: { irPara: (t: 'morador') => void; hoje: Hoje | null }) {
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 md:px-6 md:py-7">
       <section className="grid overflow-hidden rounded-3xl bg-escudo text-white md:grid-cols-2">
@@ -67,21 +67,13 @@ export default function Inicio({ irPara, hoje }: { irPara: (t: 'morador' | 'defe
         </div>
       </section>
 
-      <section className="mt-4 grid gap-4 md:grid-cols-2">
-        <button onClick={() => irPara('morador')} className="group flex gap-4 rounded-2xl border border-slate-200 bg-white p-5 text-left hover:border-marca">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-marca-claro text-marca"><Download size={22} /></span>
+      <section className="mt-4">
+        <button onClick={() => irPara('morador')} className="group flex w-full gap-4 rounded-2xl border border-slate-200 bg-white p-5 text-left hover:border-marca">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-marca-claro text-marca"><Download size={24} /></span>
           <span>
-            <span className="block text-xl font-bold text-escudo">Seu plano sem internet</span>
-            <span className="block text-slate-600">Leve com você o checklist, o abrigo e a UBS de referência. Salve no celular ou imprima.</span>
-            <span className="mt-2 block font-semibold text-marca group-hover:underline">Conhecer o Passaporte Offline →</span>
-          </span>
-        </button>
-        <button onClick={() => irPara('defesa')} className="group flex gap-4 rounded-2xl border border-slate-200 bg-white p-5 text-left hover:border-marca">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-marca-claro text-marca"><LineChart size={22} /></span>
-          <span>
-            <span className="block text-xl font-bold text-escudo">Sala de Situação</span>
-            <span className="block text-slate-600">Acompanhe o dia, confirme abrigos e dimensione o atendimento da Defesa Civil.</span>
-            <span className="mt-2 block font-semibold text-marca group-hover:underline">Abrir a sala →</span>
+            <span className="block text-xl font-bold text-escudo">Guarde seu plano de emergência no celular</span>
+            <span className="block text-slate-600">Para onde ir, o que levar e quem chamar. Funciona mesmo sem luz e sem internet, e pode ser impresso.</span>
+            <span className="mt-2 block font-semibold text-marca group-hover:underline">Fazer meu plano →</span>
           </span>
         </button>
       </section>
@@ -96,33 +88,7 @@ export default function Inicio({ irPara, hoje }: { irPara: (t: 'morador' | 'defe
           <Entrega icone={<MapPinned size={22} />} titulo="Risco da sua casa" texto="Para cada um dos 165.896 domicílios de Pelotas, com base no relevo e na cheia de 2024." />
           <Entrega icone={<ClipboardCheck size={22} />} titulo="O que fazer" texto="Lista do que fazer antes de faltar luz, adaptada ao que aconteceu no seu bairro." />
           <Entrega icone={<Building2 size={22} />} titulo="Para onde ir" texto="Escola em terreno seguro e com vaga, e a UBS que vai atender você." />
-          <Entrega icone={<WifiOff size={22} />} titulo="Plano offline" texto="Seu plano fica salvo no celular e pode ser impresso. Funciona sem internet." />
-        </div>
-
-        <div className="mt-10 rounded-3xl border-2 border-violet-200 bg-gradient-to-br from-violet-50 to-white p-6 md:p-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-600 text-white">
-              <Bot size={26} />
-            </div>
-            <div>
-              <div className="text-sm font-semibold uppercase tracking-wide text-violet-700">Onde está a inteligência artificial</div>
-              <h2 className="text-2xl font-extrabold text-slate-900">A IA traduz dados técnicos em orientação</h2>
-            </div>
-          </div>
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            <div className="rounded-2xl bg-white p-5 shadow-sm">
-              <div className="font-bold text-violet-800">Para o morador</div>
-              <p className="mt-1 text-slate-700">Explica, em linguagem simples, por que a <b>sua</b> casa tem aquele risco: altura do terreno, dique e o que aconteceu ali em 2024.</p>
-            </div>
-            <div className="rounded-2xl bg-white p-5 shadow-sm">
-              <div className="font-bold text-violet-800">Para a Defesa Civil</div>
-              <p className="mt-1 text-slate-700">Escreve o boletim do cenário: resumo, 3 prioridades para as próximas 48 horas e o texto do SMS de alerta.</p>
-            </div>
-          </div>
-          <p className="mt-4 text-sm text-slate-600">
-            Modelo de código aberto <b>gpt-oss-120b</b> (pesos abertos, licença Apache 2.0), acessado pelo Groq no plano gratuito. Por ser aberto, também pode rodar no servidor da Prefeitura, sem nuvem. Quem decide o nível de risco e o abrigo são{' '}
-            <b>regras técnicas auditáveis</b>; a IA explica e comunica.
-          </p>
+          <Entrega icone={<WifiOff size={22} />} titulo="Plano no celular" texto="Fica salvo no celular e pode ser impresso. Funciona sem luz e sem internet." />
         </div>
 
         <div className="mt-10 text-sm text-slate-500">
