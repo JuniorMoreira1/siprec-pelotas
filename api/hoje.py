@@ -1,4 +1,4 @@
-"""Situação de hoje: dados reais para o uso diário do Escudo Pelotas.
+"""Situação de hoje: dados reais para o uso diário do SIPREC.
 
 - Vazão prevista na entrada da Lagoa dos Patos (rio Jacuí/Guaíba), modelo GloFAS do
   Copernicus via Open-Meteo Flood API (gratuita, sem chave), comparada com o pico de maio/2024.

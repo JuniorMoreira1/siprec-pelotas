@@ -170,24 +170,27 @@ function Principal({ codInicial, telaInicial, cenarioInicial }: { codInicial: st
       return n
     })
 
-  const abaCls = (t: Tela) => `flex items-center gap-1.5 rounded-lg px-3 py-1.5 ${tela === t ? 'bg-white text-escudo' : 'hover:bg-white/10'}`
+  const abaCls = (t: Tela) => `flex flex-col items-center gap-0.5 rounded-lg px-2 py-1 sm:flex-row sm:gap-1.5 sm:px-3 sm:py-1.5 ${tela === t ? 'bg-white text-escudo' : 'hover:bg-white/10'}`
 
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-center gap-2 bg-escudo px-3 py-2.5 text-white sm:gap-3 sm:px-4">
         <button onClick={() => irPara('inicio')} className="flex min-w-0 items-center gap-2">
           <img src="/favicon.svg" alt="" className="h-8 w-8 shrink-0" />
-          <span className="truncate text-lg font-extrabold">Escudo Pelotas</span>
+          <span className="flex min-w-0 flex-col text-left leading-tight">
+            <span className="text-lg font-extrabold tracking-wide">SIPREC</span>
+            <span className="hidden truncate text-[11px] opacity-80 lg:block">Prevenção e resposta a eventos climáticos · Pelotas</span>
+          </span>
         </button>
         <nav className="ml-auto flex shrink-0 gap-1 rounded-xl bg-white/10 p-1 text-sm font-semibold">
           <button onClick={() => irPara('inicio')} className={abaCls('inicio')} aria-label="Início">
-            <Home size={16} /> <span className="hidden sm:inline">Início</span>
+            <Home size={16} /> <span className="text-xs sm:text-sm">Início</span>
           </button>
           <button onClick={() => irPara('morador')} className={abaCls('morador')} aria-label="Minha casa">
-            <LifeBuoy size={16} /> <span className="hidden sm:inline">Minha casa</span>
+            <LifeBuoy size={16} /> <span className="text-xs sm:text-sm"><span className="hidden sm:inline">Minha </span>casa</span>
           </button>
           <button onClick={() => irPara('defesa')} className={abaCls('defesa')} aria-label="Defesa Civil">
-            <MonitorCog size={16} /> <span className="hidden sm:inline">Defesa Civil</span>
+            <MonitorCog size={16} /> <span className="text-xs sm:text-sm">Defesa<span className="hidden sm:inline"> Civil</span></span>
           </button>
         </nav>
         <button

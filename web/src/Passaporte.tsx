@@ -48,7 +48,7 @@ export default function Passaporte() {
   }, [cod])
 
   if (!p) {
-    return <div className="p-8">{buscando ? 'Gerando passaporte…' : 'Nenhum passaporte salvo neste aparelho. Abra o Escudo Pelotas e gere o seu.'}</div>
+    return <div className="p-8">{buscando ? 'Gerando passaporte…' : 'Nenhum passaporte salvo neste aparelho. Abra o SIPREC e gere o seu.'}</div>
   }
   const d = p.domicilio
   const info = NIVEL_INFO[p.nivel_alerta]
@@ -71,7 +71,7 @@ export default function Passaporte() {
       <div className="overflow-hidden rounded-2xl border-2 border-slate-800">
         <div className="flex items-center justify-between bg-escudo px-5 py-3 text-white">
           <div>
-            <div className="text-xs uppercase tracking-widest opacity-80">Escudo Pelotas · Passaporte de Preparação</div>
+            <div className="text-xs uppercase tracking-widest opacity-80">SIPREC Pelotas · Passaporte de Preparação</div>
             <div className="text-xl font-bold">{d.endereco}</div>
             <div className="text-sm opacity-90">{d.localidade} · Pelotas/RS</div>
           </div>

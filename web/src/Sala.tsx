@@ -246,13 +246,13 @@ function imprimir(s: Situacao, boletim: Boletim | null) {
   if (!w) return
   const agora = new Date().toLocaleString('pt-BR')
   const linhas = (xs: string[]) => xs.join('')
-  w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório — Escudo Pelotas</title>
+  w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório — SIPREC Pelotas</title>
 <style>body{font-family:system-ui,sans-serif;margin:24px;color:#0f172a;font-size:15px}h1{margin:0}h2{margin-top:22px;border-bottom:2px solid #0c4a6e;padding-bottom:4px}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #cbd5e1;padding:5px 8px;text-align:left}th{background:#f1f5f9}.n{text-align:right}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.k{border:1px solid #cbd5e1;border-radius:8px;padding:8px}.k b{font-size:22px;display:block}
 @media print{button{display:none}}</style></head><body>
 <button onclick="print()" style="float:right;font-size:16px;padding:8px 14px">Imprimir</button>
-<h1>Escudo Pelotas — Relatório de cenário</h1><div>Gerado em ${esc(agora)} · ${esc(s.cenario.descricao)}</div>
+<h1>SIPREC Pelotas — Relatório de cenário</h1><div>Gerado em ${esc(agora)} · ${esc(s.cenario.descricao)}</div>
 <div class="kpis"><div class="k">Casas atingidas<b>${num(s.domicilios_atingidos)}</b></div><div class="k">Pessoas<b>${num(s.pessoas_estimadas)}</b></div>
 <div class="k">Precisam de abrigo<b>${num(s.pessoas_em_abrigo_publico)}</b></div><div class="k">Sem vaga<b>${num(s.pessoas_sem_vaga)}</b></div></div>
 ${boletim ? `<h2>Boletim</h2><p>${esc(boletim.resumo)}</p><ol>${linhas(boletim.prioridades.map((p) => `<li>${esc(p)}</li>`))}</ol><p><b>SMS:</b> ${esc(boletim.sms)}</p>` : ''}
@@ -263,7 +263,7 @@ ${s.equipamentos_atingidos.length ? `<h2>UBS e escolas a evacuar</h2><table><tr>
 <h2>Abrigos</h2><table><tr><th>Abrigo</th><th class="n">Pessoas</th><th class="n">Capacidade</th></tr>${linhas(
     s.abrigos.filter((a) => a.pessoas_estimadas > 0).map((a) => `<tr><td>${esc(a.nome)}</td><td class="n">${num(a.pessoas_estimadas)}</td><td class="n">${a.capacidade_estimada ? num(a.capacidade_estimada) : '?'}</td></tr>`),
   )}</table>
-<p style="font-size:12px;color:#475569;margin-top:20px">Estimativas do Escudo Pelotas a partir do relevo, do Censo 2022 e da previsão do tempo. A lista oficial de abrigos é definida pela Defesa Civil.</p>
+<p style="font-size:12px;color:#475569;margin-top:20px">Estimativas do SIPREC a partir do relevo, do Censo 2022 e da previsão do tempo. A lista oficial de abrigos é definida pela Defesa Civil.</p>
 </body></html>`)
   w.document.close()
 }
@@ -281,7 +281,7 @@ function baixarCsv(s: Situacao) {
   const blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `escudo-pelotas-cenario-${new Date().toISOString().slice(0, 10)}.csv`
+  a.download = `siprec-pelotas-cenario-${new Date().toISOString().slice(0, 10)}.csv`
   a.click()
   URL.revokeObjectURL(a.href)
 }

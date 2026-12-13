@@ -216,7 +216,7 @@ def boletim_padrao(s: dict, contexto: dict | None = None) -> dict:
             prios.append(f"Monitorar {lista}, perto do limite de transbordo com a chuva prevista.")
             prios.append(f"Verificar bueiros e drenagem nas ruas próximas a {lista}.")
         prios.append("Registrar a leitura da régua do Canal São Gonçalo e acompanhar a previsão do tempo.")
-        prios.append("Orientar a população a preparar o plano da família no Escudo Pelotas.")
+        prios.append("Orientar a população a preparar o plano da família no SIPREC.")
         if estado in ("OBSERVACAO", "ALERTA"):
             sms = "Defesa Civil Pelotas: chuva forte prevista. Evite áreas alagáveis, prepare o plano da família e acompanhe os avisos oficiais."
         else:

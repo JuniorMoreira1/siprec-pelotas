@@ -392,6 +392,14 @@ export default function Morador({
         </div>
         <p className="mt-3 text-xl leading-snug">{v.frase(diag)}</p>
         <div className="mt-3 rounded-xl bg-black/15 px-3 py-2">{contexto}</div>
+        {ehHoje && hoje && hoje.vigilancia.estado !== 'NORMAL' && (
+          <div className="mt-2 rounded-xl bg-white/90 px-3 py-2 text-slate-900">
+            <b>Pelotas hoje: {hoje.vigilancia.estado === 'ALERTA' ? 'Alerta' : 'Em observação'}.</b>{' '}
+            {diag && diag.nivel_alerta === 'BAIXO'
+              ? 'A cidade tem áreas em risco, mas a sua casa não está entre elas. Acompanhe os avisos.'
+              : 'Sua casa está entre as áreas em risco. Siga o plano abaixo.'}
+          </div>
+        )}
         {semLeitura && <div className="mt-2 text-sm opacity-90">O nível do Canal São Gonçalo ainda não foi informado hoje pela Defesa Civil.</div>}
         {disponivel && (
           <button

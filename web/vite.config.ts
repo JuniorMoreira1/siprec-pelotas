@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'Escudo Pelotas',
-        short_name: 'Escudo',
+        name: 'SIPREC — Sistema Integrado de Prevenção e Resposta a Eventos Climáticos',
+        short_name: 'SIPREC',
         description: 'Preparação antecipada para cheias em Pelotas: diagnóstico por endereço, abrigo seguro e passaporte offline.',
         lang: 'pt-BR',
         theme_color: '#0f3d68',

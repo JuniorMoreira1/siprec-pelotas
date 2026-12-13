@@ -1,4 +1,4 @@
-"""API do Escudo Pelotas (FastAPI)."""
+"""API do SIPREC (FastAPI)."""
 from __future__ import annotations
 
 import json
@@ -29,7 +29,7 @@ load_dotenv(RAIZ / ".env")
 DADOS = RAIZ / "dados" / "processado"
 WEB = RAIZ / "web" / "dist"
 
-app = FastAPI(title="Escudo Pelotas API", version="1.0.0")
+app = FastAPI(title="SIPREC API", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 

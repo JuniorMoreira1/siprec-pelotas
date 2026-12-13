@@ -18,7 +18,7 @@ export default function Inicio({ irPara, hoje }: { irPara: (t: 'morador' | 'defe
       <section className="bg-gradient-to-br from-escudo via-sky-900 to-sky-700 px-6 pb-28 pt-12 text-white md:pt-16">
         <div className="mx-auto max-w-5xl">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm">
-            <ShieldCheck size={16} /> Preparação para cheias em Pelotas
+            <ShieldCheck size={16} /> SIPREC · Sistema Integrado de Prevenção e Resposta a Eventos Climáticos
           </div>
           <h1 className="text-4xl font-extrabold leading-tight md:text-5xl">
             Saiba antes.
@@ -26,7 +26,7 @@ export default function Inicio({ irPara, hoje }: { irPara: (t: 'morador' | 'defe
             Prepare-se antes.
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-sky-100 md:text-xl">
-            Na cheia da Lagoa dos Patos, a água leva de <b className="text-white">7 a 10 dias</b> para chegar a Pelotas. O Escudo Pelotas usa esse tempo
+            Na cheia da Lagoa dos Patos, a água leva de <b className="text-white">7 a 10 dias</b> para chegar a Pelotas. O SIPREC usa esse tempo
             para dizer a cada família <b className="text-white">se a casa corre risco, o que fazer e para onde ir</b>, e para a Defesa Civil se planejar.
           </p>
 
