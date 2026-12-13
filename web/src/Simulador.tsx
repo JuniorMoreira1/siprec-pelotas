@@ -6,10 +6,19 @@ import { dec } from './api'
 /** Maio/2024: maior chuva de 3 dias em Pelotas (~130 mm, 27 a 29/04) e pico do canal (3,13 m). */
 export const EXEMPLO_2024: Cenario = { nivel_m: 3.13, dique_falha: false, chuva_mm: 130 }
 
+/** Maior soma de chuva prevista em 3 dias seguidos (o simulador trabalha com chuva de até 3 dias). */
+const chuva3dias = (h: Hoje) => {
+  const v = h.chuva_dias.map((d) => d.mm ?? 0)
+  if (!v.length) return Math.round(h.chuva_7d_mm ?? 0)
+  let m = 0
+  for (let i = 0; i < v.length; i++) m = Math.max(m, v.slice(i, i + 3).reduce((a, b) => a + b, 0))
+  return Math.round(m)
+}
+
 export const cenarioDeHoje = (h: Hoje): Cenario => ({
   nivel_m: h.nivel_canal?.nivel_m ?? 0,
   dique_falha: false,
-  chuva_mm: Math.round(h.chuva_7d_mm ?? 0),
+  chuva_mm: chuva3dias(h),
 })
 
 const CHIPS_CHUVA = [0, 50, 100, 150, 200]

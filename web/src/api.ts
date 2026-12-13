@@ -119,6 +119,8 @@ export interface Hoje {
   } | null
   arroio_pelotas: { ponto: string; pico_previsto_m3s: number; data_pico: string; pico_2024_m3s: number; pct_2024: number } | null
   chuva_7d_mm: number | null
+  chuva_dias: { data: string; mm: number | null; prob_pct: number | null }[]
+  chuva_atualizada_em: string | null
   dias_vento_sul: number | null
   vigilancia: { estado: 'NORMAL' | 'OBSERVACAO' | 'ALERTA'; texto: string; motivos: string[] }
 }

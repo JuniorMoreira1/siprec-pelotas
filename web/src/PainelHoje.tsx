@@ -9,6 +9,41 @@ const ESTADO = {
 }
 
 const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+const hojeISO = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
+const nomeDia = (iso: string) => {
+  const h = hojeISO()
+  if (iso === h) return 'Hoje'
+  const amanha = new Date(`${h}T12:00:00`)
+  amanha.setDate(amanha.getDate() + 1)
+  if (iso === amanha.toLocaleDateString('sv-SE')) return 'Amanhã'
+  return SEMANA[new Date(`${iso}T12:00:00`).getDay()]
+}
+const intensidade = (mm: number) =>
+  mm >= 50 ? { t: 'muito forte', c: 'bg-red-600' } : mm >= 25 ? { t: 'forte', c: 'bg-amber-500' } : mm >= 5 ? { t: 'moderada', c: 'bg-sky-500' } : mm >= 1 ? { t: 'fraca', c: 'bg-sky-300' } : { t: 'sem chuva', c: 'bg-slate-300' }
+
+/** Chuva prevista dia a dia (Open-Meteo), com a chance de chover. */
+function ChuvaDias({ dias }: { dias: Hoje['chuva_dias'] }) {
+  const max = Math.max(30, ...dias.map((d) => d.mm ?? 0))
+  return (
+    <div className="mt-2 grid grid-cols-7 gap-1 text-center">
+      {dias.map((d) => {
+        const mm = d.mm ?? 0
+        return (
+          <div key={d.data} className="flex flex-col items-center">
+            <div className="text-[11px] font-bold tabular-nums text-slate-700">{Math.round(mm)}</div>
+            <div className="flex h-14 w-full items-end justify-center">
+              <div className={`w-4/5 rounded-t ${intensidade(mm).c}`} style={{ height: `${Math.max(3, (mm / max) * 100)}%` }} />
+            </div>
+            <div className={`mt-0.5 text-[11px] ${nomeDia(d.data) === 'Hoje' ? 'font-bold text-slate-900' : 'text-slate-500'}`}>{nomeDia(d.data)}</div>
+            <div className="text-[10px] text-slate-400">{dataCurta(d.data)}</div>
+            {d.prob_pct !== null && <div className="text-[10px] text-sky-700">{d.prob_pct}%</div>}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 /** Gráfico simples da vazão (passado + previsão) com a linha do pico de 2024. */
 function Grafico({ v }: { v: NonNullable<Hoje['vazao_guaiba']> }) {
@@ -44,18 +79,32 @@ export default function PainelHoje({ hoje, compacto }: { hoje: Hoje | null; comp
   const e = ESTADO[hoje.vigilancia.estado]
   const v = hoje.vazao_guaiba
   const n = hoje.nivel_canal
+  const forte = hoje.chuva_dias.reduce<Hoje['chuva_dias'][number] | null>((m, d) => ((d.mm ?? 0) >= 5 && (d.mm ?? 0) > (m?.mm ?? 0) ? d : m), null)
+  const atualizado = hoje.chuva_atualizada_em
+    ? new Date(hoje.chuva_atualizada_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    : null
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-sm">
       <div className={`flex items-center gap-3 px-4 py-3 text-white ${e.cor}`}>
         {e.icone}
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wide opacity-90">Situação de hoje em Pelotas</div>
+          <div className="text-xs font-semibold uppercase tracking-wide opacity-90">
+            Situação de hoje em Pelotas · {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })}
+          </div>
           <div className="text-xl font-extrabold">{e.rotulo}</div>
         </div>
+        {atualizado && <div className="ml-auto text-right text-xs opacity-90">dados atualizados<br />{atualizado}</div>}
       </div>
       <div className="p-4">
         <p className="font-medium">{hoje.vigilancia.texto}</p>
+        {hoje.vigilancia.motivos.length > 0 && (
+          <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">
+            {hoje.vigilancia.motivos.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        )}
         <div className={`mt-3 grid gap-3 ${compacto ? 'grid-cols-1' : 'md:grid-cols-3'}`}>
           <div className="rounded-xl bg-slate-50 p-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
@@ -64,7 +113,7 @@ export default function PainelHoje({ hoje, compacto }: { hoje: Hoje | null; comp
             {v ? (
               <>
                 <div className="mt-1 text-sm">
-                  Pico previsto: <b>{num(v.pico_previsto_m3s)} m³/s</b> em {dataCurta(v.data_pico)}
+                  Hoje: <b>{num(v.hoje_m3s)} m³/s</b> · previsão de subir até <b>{num(v.pico_previsto_m3s)} m³/s</b> em {dataCurta(v.data_pico)}
                 </div>
                 <div className="mt-1 h-2 rounded bg-slate-200">
                   <div
@@ -72,7 +121,7 @@ export default function PainelHoje({ hoje, compacto }: { hoje: Hoje | null; comp
                     style={{ width: `${Math.min(100, v.pct_2024)}%` }}
                   />
                 </div>
-                <div className="mt-0.5 text-xs text-slate-500">{v.pct_2024}% do pico de maio/2024 · rio Jacuí</div>
+                <div className="mt-0.5 text-xs text-slate-500">rio Jacuí · o pico previsto equivale a {v.pct_2024}% do pico da enchente de 2024</div>
                 {!compacto && <Grafico v={v} />}
               </>
             ) : (
@@ -81,19 +130,29 @@ export default function PainelHoje({ hoje, compacto }: { hoje: Hoje | null; comp
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-              <CloudRain size={14} /> Chuva e arroios de Pelotas
+              <CloudRain size={14} /> Chuva prevista em Pelotas
             </div>
-            <div className="mt-1 text-2xl font-extrabold">{hoje.chuva_7d_mm !== null ? `${dec(hoje.chuva_7d_mm, 0)} mm` : '—'}</div>
-            <div className="text-xs text-slate-500">próximos 7 dias · {hoje.dias_vento_sul ?? 0} dia(s) com vento sul</div>
+            {forte ? (
+              <div className="mt-1 text-sm">
+                <b className="text-base">{nomeDia(forte.data)} ({dataCurta(forte.data)}): {Math.round(forte.mm ?? 0)} mm</b>
+                <span className="text-slate-600">
+                  {' '}· chuva {intensidade(forte.mm ?? 0).t}
+                  {forte.prob_pct !== null ? `, ${forte.prob_pct}% de chance` : ''}
+                </span>
+              </div>
+            ) : (
+              <div className="mt-1 text-sm font-semibold">Sem chuva relevante prevista</div>
+            )}
+            {hoje.chuva_dias.length > 0 && <ChuvaDias dias={hoje.chuva_dias} />}
+            <div className="mt-1 text-xs text-slate-500">
+              Total em 7 dias: <b>{hoje.chuva_7d_mm !== null ? `${dec(hoje.chuva_7d_mm, 0)} mm` : '—'}</b>
+              {hoje.dias_vento_sul ? ` · ${hoje.dias_vento_sul} dia(s) com vento sul` : ''}
+            </div>
             {hoje.arroio_pelotas && (
               <div className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-600">
-                <b>Arroio Pelotas</b> (chuva local): até {hoje.arroio_pelotas.pct_2024}% do pico de 2024
-                <div className="mt-1 h-1.5 rounded bg-slate-200">
-                  <div
-                    className={`h-1.5 rounded ${hoje.arroio_pelotas.pct_2024 >= 70 ? 'bg-red-600' : hoje.arroio_pelotas.pct_2024 >= 40 ? 'bg-amber-500' : 'bg-emerald-600'}`}
-                    style={{ width: `${Math.min(100, hoje.arroio_pelotas.pct_2024)}%` }}
-                  />
-                </div>
+                <b>Arroio Pelotas:</b> vazão prevista de até {dec(hoje.arroio_pelotas.pico_previsto_m3s, 0)} m³/s em {dataCurta(hoje.arroio_pelotas.data_pico)} —{' '}
+                {hoje.arroio_pelotas.pct_2024 >= 70 ? 'muito alta' : hoje.arroio_pelotas.pct_2024 >= 40 ? 'alta' : 'normal'}
+                <span className="text-slate-400"> (na enchente de 2024 chegou a {dec(hoje.arroio_pelotas.pico_2024_m3s, 0)})</span>
               </div>
             )}
           </div>
@@ -118,7 +177,9 @@ export default function PainelHoje({ hoje, compacto }: { hoje: Hoje | null; comp
         </div>
         {!compacto && (
           <p className="mt-3 text-xs text-slate-500">
-            Fontes: vazão prevista do GloFAS/Copernicus e chuva do Open-Meteo, atualizadas automaticamente; nível do canal registrado pela Defesa Civil.
+            Dados reais, atualizados automaticamente: chuva prevista do{' '}
+            <a className="underline" href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">Open-Meteo</a> (modelos meteorológicos ECMWF, GFS e outros) e vazão prevista dos rios do{' '}
+            <a className="underline" href="https://www.globalfloods.eu/" target="_blank" rel="noreferrer">GloFAS/Copernicus</a>. O nível do canal é registrado pela Defesa Civil. A enchente de 2024 aparece só como referência de comparação.
           </p>
         )}
       </div>

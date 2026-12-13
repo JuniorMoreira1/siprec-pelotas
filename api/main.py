@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 import re
 import time
 import unicodedata
@@ -247,7 +248,7 @@ def clima():
             "https://api.open-meteo.com/v1/forecast",
             params={
                 "latitude": -31.77, "longitude": -52.34, "timezone": "America/Sao_Paulo", "forecast_days": 7,
-                "daily": "precipitation_sum,wind_speed_10m_max,wind_direction_10m_dominant",
+                "daily": "precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant",
             },
             timeout=10,
         )
@@ -257,15 +258,16 @@ def clima():
         raise HTTPException(503, f"Previsão indisponível: {e}") from e
 
     dias = []
-    for data, chuva, vento, direcao in zip(
-        d["time"], d["precipitation_sum"], d["wind_speed_10m_max"], d["wind_direction_10m_dominant"]
+    for data, chuva, prob, vento, direcao in zip(
+        d["time"], d["precipitation_sum"], d["precipitation_probability_max"], d["wind_speed_10m_max"], d["wind_direction_10m_dominant"]
     ):
         sul = direcao is not None and (direcao >= 135 and direcao <= 225)
-        dias.append({"data": data, "chuva_mm": chuva, "vento_kmh": vento, "direcao_graus": direcao, "vento_sul": sul})
+        dias.append({"data": data, "chuva_mm": chuva, "prob_pct": prob, "vento_kmh": vento, "direcao_graus": direcao, "vento_sul": sul})
     total = round(sum(x["chuva_mm"] or 0 for x in dias), 1)
     sinal = "ALTO" if total >= 150 else "MODERADO" if total >= 60 else "NORMAL"
     dados = {
         "fonte": "Open-Meteo",
+        "atualizado_em": datetime.now(timezone.utc).isoformat(),
         "chuva_7d_mm": total,
         "dias_vento_sul": sum(x["vento_sul"] for x in dias),
         "sinal": sinal,
@@ -299,8 +301,10 @@ def api_hoje():
         "vazao_guaiba": vazao,
         "arroio_pelotas": arroio,
         "chuva_7d_mm": c["chuva_7d_mm"] if c else None,
+        "chuva_dias": [{"data": x["data"], "mm": x["chuva_mm"], "prob_pct": x["prob_pct"]} for x in c["dias"]] if c else [],
+        "chuva_atualizada_em": c["atualizado_em"] if c else None,
         "dias_vento_sul": c["dias_vento_sul"] if c else None,
-        "vigilancia": hoje.vigilancia(vazao, c["chuva_7d_mm"] if c else None, nivel, arroio),
+        "vigilancia": hoje.vigilancia(vazao, c["chuva_7d_mm"] if c else None, nivel, arroio, c["dias"] if c else None),
     }
 
 

@@ -109,7 +109,7 @@ def vazao_guaiba() -> dict | None:
     return dados
 
 
-def vigilancia(vazao: dict | None, chuva_7d_mm: float | None, nivel: dict | None, arroio: dict | None = None) -> dict:
+def vigilancia(vazao: dict | None, chuva_7d_mm: float | None, nivel: dict | None, arroio: dict | None = None, dias: list | None = None) -> dict:
     """Combina os sinais em um nível de vigilância. Regra simples e explícita, ajustável pela Defesa Civil."""
     motivos = []
     pontos = 0
@@ -124,6 +124,10 @@ def vigilancia(vazao: dict | None, chuva_7d_mm: float | None, nivel: dict | None
     if arroio and arroio["pct_2024"] >= 40:
         pontos += 1 if arroio["pct_2024"] < 70 else 2
         motivos.append(f"Arroio Pelotas pode chegar a {arroio['pct_2024']}% do pico de 2024 (chuva local).")
+    dia_forte = max((x for x in (dias or []) if x["chuva_mm"] is not None), key=lambda x: x["chuva_mm"], default=None)
+    if dia_forte and dia_forte["chuva_mm"] >= 40:
+        d = dia_forte["data"]
+        motivos.append(f"Chuva forte prevista para {d[8:10]}/{d[5:7]}: {round(dia_forte['chuva_mm'])} mm em Pelotas.")
     if chuva_7d_mm is not None:
         if chuva_7d_mm >= 150:
             pontos += 2
